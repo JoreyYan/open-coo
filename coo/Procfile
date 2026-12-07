@@ -1,0 +1,1 @@
+web: gunicorn -w 1 -k gthread --threads 32 --timeout 900 --graceful-timeout 30 --access-logfile - --error-logfile - -b 0.0.0.0:$PORT app:app

@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  @font-face {
+    font-family: "Noto Sans SC";
+    src: url("NotoSansSC-Regular.ttf") format("truetype");
+    font-weight: normal;
+  }
+  @font-face {
+    font-family: "Noto Sans SC";
+    src: url("NotoSansSC-Regular.ttf") format("truetype");
+    font-weight: bold;
+  }
+
+  @page {
+    size: A4;
+    margin: 25mm 20mm 20mm 20mm;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: "Noto Sans SC", "Microsoft YaHei", "微软雅黑", Arial, sans-serif;
+    font-size: 10pt;
+    color: #111;
+    line-height: 1.5;
+  }
+
+  /* ── 1. 公司抬头 ── */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 2px solid #1a3c6e;
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+  }
+  .header .logo-area {
+    font-size: 16pt;
+    font-weight: bold;
+    color: #1a3c6e;
+    line-height: 1.3;
+  }
+  .header .logo-area .sub {
+    font-size: 9pt;
+    font-weight: normal;
+    color: #555;
+  }
+  .header .company-info {
+    text-align: right;
+    font-size: 8.5pt;
+    color: #444;
+    line-height: 1.8;
+  }
+
+  /* ── 2. 标题 ── */
+  .doc-title {
+    text-align: center;
+    font-size: 18pt;
+    font-weight: bold;
+    letter-spacing: 4px;
+    margin: 12px 0 10px 0;
+    color: #1a3c6e;
+  }
+
+  /* ── 3. 单据信息双列 ── */
+  .meta-grid {
+    display: flex;
+    gap: 20px;
+    margin-bottom: 14px;
+    padding: 8px 10px;
+    background: #f5f7fa;
+    border-radius: 4px;
+  }
+  .meta-col {
+    flex: 1;
+  }
+  .meta-row {
+    display: flex;
+    margin-bottom: 4px;
+    font-size: 9.5pt;
+  }
+  .meta-label {
+    color: #666;
+    min-width: 70px;
+    flex-shrink: 0;
+  }
+  .meta-value {
+    color: #111;
+    font-weight: 500;
+  }
+
+  /* ── 4. 产品报价明细表 ── */
+  .section-title {
+    font-size: 10pt;
+    font-weight: bold;
+    color: #1a3c6e;
+    border-left: 3px solid #1a3c6e;
+    padding-left: 6px;
+    margin-bottom: 6px;
+  }
+
+  .price-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9.5pt;
+    margin-bottom: 14px;
+  }
+  .price-table th {
+    background: #1a3c6e;
+    color: #fff;
+    padding: 6px 5px;
+    text-align: center;
+    font-weight: 600;
+    border: 1px solid #1a3c6e;
+  }
+  .price-table td {
+    padding: 5px 5px;
+    border: 1px solid #ccc;
+    vertical-align: middle;
+    text-align: center;
+  }
+  .price-table td.left {
+    text-align: left;
+  }
+  .price-table tr:nth-child(even) td {
+    background: #f9fafb;
+  }
+  .price-table .unit-price {
+    font-weight: bold;
+    color: #c0392b;
+  }
+
+  /* ── 5. 条款说明 ── */
+  .terms {
+    margin-bottom: 16px;
+    font-size: 8.5pt;
+    color: #444;
+  }
+  .terms ol {
+    padding-left: 18px;
+  }
+  .terms li {
+    margin-bottom: 3px;
+  }
+
+  /* ── 6. 签字栏 ── */
+  .signature {
+    display: flex;
+    gap: 40px;
+    margin-top: 20px;
+  }
+  .sig-box {
+    position: relative;
+    flex: 1;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    padding: 12px 14px;
+    min-height: 80px;
+  }
+  .sig-box .sig-title {
+    font-weight: bold;
+    color: #1a3c6e;
+    margin-bottom: 6px;
+    font-size: 9.5pt;
+  }
+  .sig-box .sig-line {
+    border-top: 1px dashed #aaa;
+    margin-top: 36px;
+    padding-top: 4px;
+    font-size: 8pt;
+    color: #999;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<!-- 1. 公司抬头 -->
+<div class="header">
+  <div class="logo-area">
+    {{ seller.name_cn or company_legal_name }}
+    {% if seller.name_en %}<div class="sub">{{ seller.name_en }}</div>{% endif %}
+  </div>
+  <div class="company-info">
+    {% if seller.address_cn %}地址：{{ seller.address_cn }}<br>{% endif %}
+    {% if seller.address_en and not seller.address_cn %}地址：{{ seller.address_en }}<br>{% endif %}
+    {% if seller.phone %}电话：{{ seller.phone }}<br>{% endif %}
+    邮箱：{{ seller.email or company_office_email }}<br>
+    {% if seller.tax_no %}税号：{{ seller.tax_no }}<br>{% endif %}
+  </div>
+</div>
+
+<!-- 2. 标题 -->
+<div class="doc-title">报价单 &nbsp; QUOTATION</div>
+
+<!-- 3. 单据信息双列 -->
+<div class="meta-grid">
+  <div class="meta-col">
+    <div class="meta-row">
+      <span class="meta-label">报价单号：</span>
+      <span class="meta-value">{{ quote_number }}</span>
+    </div>
+    <div class="meta-row">
+      <span class="meta-label">客户名称：</span>
+      <span class="meta-value">{{ customer_name }}</span>
+    </div>
+    <div class="meta-row">
+      <span class="meta-label">联系人：</span>
+      <span class="meta-value">{{ contact_person }}</span>
+    </div>
+  </div>
+  <div class="meta-col">
+    <div class="meta-row">
+      <span class="meta-label">报价日期：</span>
+      <span class="meta-value">{{ quote_date }}</span>
+    </div>
+    <div class="meta-row">
+      <span class="meta-label">有效期至：</span>
+      <span class="meta-value">{{ expires_at }}</span>
+    </div>
+    <div class="meta-row">
+      <span class="meta-label">联系电话：</span>
+      <span class="meta-value">{{ contact_phone }}</span>
+    </div>
+  </div>
+</div>
+
+<!-- 4. 产品报价明细表 -->
+<div class="section-title">产品报价明细</div>
+<table class="price-table">
+  <thead>
+    <tr>
+      <th style="width:5%">序号</th>
+      <th style="width:22%">产品名称</th>
+      <th style="width:18%">规格型号</th>
+      <th style="width:20%">数量区间</th>
+      <th style="width:20%">含税单价（元）</th>
+      <th style="width:15%">备注</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in items %}
+      {% set item_idx = loop.index %}
+      {% for tier in item.tiers %}
+      <tr>
+        {% if loop.first %}
+        <td rowspan="{{ item.tiers|length }}">{{ item_idx }}</td>
+        <td rowspan="{{ item.tiers|length }}" class="left">{{ item.product_name }}</td>
+        <td rowspan="{{ item.tiers|length }}" class="left">{{ item.part_number }}</td>
+        {% endif %}
+        <td>{{ tier.qty_desc }}</td>
+        <td class="unit-price">¥ {{ "%.2f"|format(tier.unit_price) }}</td>
+        {% if loop.first %}
+        <td rowspan="{{ item.tiers|length }}">{{ item.notes }}</td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    {% endfor %}
+  </tbody>
+</table>
+
+<!-- 5. 条款说明 -->
+<div class="section-title">条款说明</div>
+<div class="terms">
+  <ol>
+    {% for t in terms %}<li>{{ t }}</li>{% endfor %}
+  </ol>
+</div>
+
+{% if notes %}
+<!-- 5.5 备注（独立显示） -->
+<div style="margin-top: 12px; padding: 8px 12px; background: #fffbeb; border-left: 3px solid #f59e0b; border-radius: 3px;">
+  <div style="font-weight: bold; color: #92400e; font-size: 9pt; margin-bottom: 4px;">备注</div>
+  <div style="font-size: 9.5pt; line-height: 1.6; white-space: pre-wrap;">{{ notes }}</div>
+</div>
+{% endif %}
+
+<!-- 6. 签字栏 -->
+<div class="signature">
+  <div class="sig-box">
+    <div class="sig-title">报价方（盖章）</div>
+    <div>{{ seller.name_cn or company_legal_name }}</div>
+    <div class="sig-line">授权签字 / 日期</div>
+    {% if seal_url %}<img src="{{ seal_url }}" style="position:absolute; width:110px; top:-6px; left:55%; opacity:0.88;">{% endif %}
+  </div>
+  <div class="sig-box">
+    <div class="sig-title">客户确认（盖章）</div>
+    <div>{{ customer_name }}</div>
+    <div class="sig-line">授权签字 / 日期</div>
+  </div>
+</div>
+
+</body>
+</html>

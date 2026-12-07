@@ -1,0 +1,7 @@
+{
+  "email": "operator@example.invalid",
+  "name": "开发验收账号",
+  "roles": [],
+  "surface": "erp",
+  "allow_send": false
+}

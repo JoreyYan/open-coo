@@ -1,0 +1,62 @@
+# Node / Frontend（Railway 只部署 backend，不需要前端源码和 node_modules）
+**/node_modules/
+**/.next/
+**/.vercel/
+**/dist/
+**/build/
+**/out/
+frontend/
+
+# Python
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+**/*.pyd
+**/.pytest_cache/
+**/.venv/
+**/venv/
+**/*.egg-info/
+
+# Git
+.git/
+.gitignore
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Env 文件（敏感信息，Railway 通过环境变量注入）
+.env
+.env.local
+.env.*.local
+.env.supabase
+
+# 日志和临时文件
+*.log
+tmp/
+tmp_*.json
+*.tmp
+
+# 测试/调试产物
+test_*.pdf
+backend/test_*.pdf
+
+# macOS / Windows
+.DS_Store
+Thumbs.db
+
+# 文档和脚本
+*.md
+!backend/**/*.md
+plan/
+plans/
+docs/
+
+# SOAI dsh development state
+.venv-dsh/
+dsh/.sandbox*/
+dsh/binding.json
+**/*.sqlite*
+**/*.db
+tools/pd-workstation/

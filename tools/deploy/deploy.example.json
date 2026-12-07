@@ -1,0 +1,25 @@
+{
+  "_说明": "复制成仓库根目录的 deploy.json 再填。这里只放公司设置,不放任何密钥(密钥走环境变量)。",
+  "project_name": "my-company-coo",
+  "supabase_url": "https://<项目号>.supabase.co",
+  "admin_emails": [
+    "you@example.com"
+  ],
+  "company": {
+    "COMPANY_SHORT": "示例科技",
+    "COMPANY_BRAND": "示例科技",
+    "COMPANY_LEGAL_NAME": "示例科技有限公司",
+    "COMPANY_EMAIL_DOMAIN": "example.com",
+    "SITE_TITLE": "示例科技 ERP",
+    "SITE_DESCRIPTION": ""
+  },
+  "feishu": {
+    "_说明": "两个多维表格的 app_token。留空就由脚本新建,并分享给 share_with_email(默认第一个管理员)。",
+    "ERP_APP_TOKEN": "",
+    "TEST_BASE_TOKEN": "",
+    "share_with_email": ""
+  },
+  "railway_workspace": "",
+  "vercel_scope": "",
+  "frontend_url": ""
+}

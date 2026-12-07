@@ -1,0 +1,65 @@
+# SOAI Backend Requirements
+# Python 3.9+ required
+
+# Web框架
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+python-multipart==0.0.6
+flask==3.0.0
+flask-cors==4.0.0
+
+# 数据库
+supabase==2.22.0  # 与本地环境一致
+supabase-auth==2.22.0  # 固定版本，避免自动升级到 2.23.x
+psycopg2-binary==2.9.9
+
+# 科学计算（与本地环境一致 - Python 3.9.23）
+numpy==1.24.3
+scipy==1.11.3
+pandas==2.1.1
+openpyxl==3.1.5
+matplotlib==3.8.0
+sympy==1.12
+
+# YAML配置
+pyyaml==6.0.1
+ruamel.yaml==0.18.5
+
+# 环境变量
+python-dotenv==1.0.0
+
+# AI/LLM
+Pillow>=11.0,<13
+
+# 文档读取(AI访问层:取飞书承认书正文)
+pypdf==5.1.0
+python-docx==1.1.2
+
+# PDF生成
+reportlab==3.6.13
+Jinja2==3.1.3
+weasyprint==62.3
+
+# HTTP客户端
+requests==2.31.0
+
+# 数据验证（与本地环境一致）
+pydantic==2.11.10
+
+# 表格输出
+tabulate==0.9.0
+
+# Windows支持
+pywin32==306; platform_system == "Windows"
+
+# 分布式计算（可选）
+# ray==2.7.1  # 如果需要Ray支持，取消注释
+
+# MongoDB（可选）
+# pymongo==4.5.0  # 如果需要MongoDB支持，取消注释
+
+# 定时任务调度（进程内 cron：产线数据同步、AI日报）
+APScheduler==3.10.4
+
+# 供应商门户外箱标签 QR 码（SVG,不依赖 PIL）
+qrcode==7.4.2

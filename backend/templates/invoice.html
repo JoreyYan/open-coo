@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  @font-face {
+    font-family: "Noto Sans SC";
+    src: url("NotoSansSC-Regular.ttf") format("truetype");
+    font-weight: normal;
+  }
+  @font-face {
+    font-family: "Noto Sans SC";
+    src: url("NotoSansSC-Regular.ttf") format("truetype");
+    font-weight: bold;
+  }
+
+  @page {
+    size: A4;
+    margin: 18mm 15mm 15mm 15mm;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: "Noto Sans SC", "Microsoft YaHei", Arial, sans-serif;
+    font-size: 9.5pt;
+    color: #111;
+    line-height: 1.45;
+  }
+
+  .header {
+    border-bottom: 2px solid #1a3c6e;
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+  }
+
+  .doc-title {
+    text-align: center;
+    font-size: 18pt;
+    font-weight: bold;
+    letter-spacing: 3px;
+    margin: 10px 0 14px 0;
+    color: #1a3c6e;
+  }
+
+  .meta-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .meta-col { flex: 1; }
+  .meta-col + .meta-col { margin-left: 10px; }
+
+  .block {
+    border: 1px solid #d0d7e2;
+    padding: 6px 10px;
+    margin-bottom: 6px;
+    border-radius: 3px;
+  }
+  .block-title {
+    font-weight: bold;
+    color: #1a3c6e;
+    font-size: 9pt;
+    margin-bottom: 4px;
+    letter-spacing: 1px;
+  }
+  .block-content {
+    font-size: 9pt;
+    line-height: 1.5;
+  }
+  .block-content .line { display: block; }
+
+  table.items {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 6px;
+    font-size: 9pt;
+  }
+  table.items th,
+  table.items td {
+    border: 1px solid #aab4c4;
+    padding: 5px 6px;
+  }
+  table.items th {
+    background: #e8eef7;
+    font-weight: bold;
+    text-align: center;
+  }
+  table.items td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.items td.ctr { text-align: center; }
+  table.items tfoot td {
+    background: #f5f7fb;
+    font-weight: bold;
+  }
+
+  .bottom-grid {
+    display: flex;
+    margin-top: 10px;
+    gap: 8px;
+  }
+  .bottom-grid > div {
+    flex: 1;
+    border: 1px solid #d0d7e2;
+    padding: 6px 10px;
+    border-radius: 3px;
+    font-size: 8.5pt;
+  }
+
+  .sign-row {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 35px;
+    padding-top: 10px;
+    border-top: 1px dashed #aaa;
+    font-size: 9pt;
+  }
+  .sign-col {
+    flex: 1;
+    text-align: center;
+    position: relative;
+    min-height: 90px;
+  }
+  .seal-img {
+    position: absolute;
+    top: -5px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 95px;
+    height: 95px;
+    object-fit: contain;
+    opacity: 0.92;
+    mix-blend-mode: multiply;
+  }
+  .footer {
+    margin-top: 20px;
+    text-align: center;
+    color: #888;
+    font-size: 8pt;
+  }
+</style>
+</head>
+<body>
+
+<div class="doc-title">COMMERCIAL INVOICE</div>
+
+<div class="meta-row">
+  <div class="block meta-col">
+    <div class="block-title">SELLER</div>
+    <div class="block-content">
+      <span class="line"><b>{{ seller.name_en or seller.name_cn }}</b></span>
+      {% if seller.address_en %}<span class="line">{{ seller.address_en }}</span>{% endif %}
+      {% if seller.contact or seller.phone %}
+        <span class="line">
+          {% if seller.contact %}Contact: {{ seller.contact }}{% endif %}
+          {% if seller.phone %}{% if seller.contact %} · {% endif %}Tel: {{ seller.phone }}{% endif %}
+        </span>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="block meta-col">
+    <div class="block-title">INVOICE NO.</div>
+    <div class="block-content">
+      <span class="line"><b style="font-size: 11pt; color:#1a3c6e;">{{ invoice_no }}</b></span>
+      <span class="line">INVOICE DATE: {{ ship_date }}</span>
+      {% if original_invoice_no %}<span class="line">REPLACES: {{ original_invoice_no }}</span>{% endif %}
+      {% if original_ship_date %}<span class="line">ORIGINAL SHIP DATE: {{ original_ship_date }}</span>{% endif %}
+      {% if order_date %}<span class="line">ORDER DATE: {{ order_date }}</span>{% endif %}
+      {% if contract_no %}<span class="line">CONTRACT NO.: {{ contract_no }}</span>{% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="block">
+  <div class="block-title">BUYER / CONSIGNEE</div>
+  <div class="block-content">
+    <span class="line"><b>{{ buyer.name_en or buyer.name_cn }}</b></span>
+    {% if buyer.address_en %}<span class="line">{{ buyer.address_en }}</span>{% endif %}
+    {% if buyer.receiver %}<span class="line">Attn: {{ buyer.receiver }}{% if buyer.phone %} · Tel: {{ buyer.phone }}{% endif %}</span>{% endif %}
+  </div>
+</div>
+
+<div class="meta-row">
+  <div class="block meta-col">
+    <div class="block-title">SHIPMENT</div>
+    <div class="block-content">
+      {% if from_place %}<span class="line">FROM: {{ from_place }}</span>{% endif %}
+      {% if to_place %}<span class="line">TO: {{ to_place }}</span>{% endif %}
+      {% if shipping %}<span class="line">BY: {{ shipping }}</span>{% endif %}
+      {% if vessel %}<span class="line">VESSEL/FLIGHT: {{ vessel }}</span>{% endif %}
+    </div>
+  </div>
+  <div class="block meta-col">
+    <div class="block-title">TERMS</div>
+    <div class="block-content">
+      {% if terms %}<span class="line">PRICE TERMS: {{ terms }}</span>{% endif %}
+      {% if payment %}<span class="line">PAYMENT: {{ payment }}</span>{% endif %}
+      <span class="line">COUNTRY OF ORIGIN: CHINA</span>
+    </div>
+  </div>
+</div>
+
+<table class="items">
+  <thead>
+    <tr>
+      <th style="width: 4%;">#</th>
+      <th style="width: 18%;">PART NO.</th>
+      <th>DESCRIPTION</th>
+      <th style="width: 10%;">QTY</th>
+      <th style="width: 14%;">UNIT PRICE (RMB)</th>
+      <th style="width: 14%;">AMOUNT (RMB)</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for it in items %}
+    <tr>
+      <td class="ctr">{{ loop.index }}</td>
+      <td>{{ it.part_no }}</td>
+      <td>
+        {% if it.delivery_ref %}<span style="font-size: 7.5pt; color:#888;">{{ it.delivery_ref }}</span><br>{% endif %}
+        <b>{{ it.product_name_en or it.customs_name or it.product }}</b>
+        {# 中文行统一用报关品名,与报关草单保持一致;没有才退回产品名 #}
+        {% set cn = it.customs_name or it.product %}
+        {% if cn and (it.product_name_en or it.customs_name) %}<br><span style="font-size: 8pt; color:#555;">{{ cn }}</span>{% endif %}
+      </td>
+      <td class="num">{{ it.qty_text if it.qty_text is defined else '{:,.0f}'.format(it.qty) }}</td>
+      <td class="num">{{ it.unit_price_text if it.unit_price_text is defined else '{:,.2f}'.format(it.unit_price) }}</td>
+      <td class="num">{{ '{:,.2f}'.format(it.amount) }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr>
+      <td colspan="3" class="ctr">TOTAL</td>
+      <td class="num">{{ total_qty_text if total_qty_text is defined else '{:,.0f}'.format(total_qty) }}</td>
+      <td class="ctr">RMB</td>
+      <td class="num">{{ '{:,.2f}'.format(total_amount) }}</td>
+    </tr>
+  </tfoot>
+</table>
+
+{% if remark %}
+<div class="block" style="margin-top: 10px;">
+  <div class="block-title">REMARKS</div>
+  <div class="block-content">{{ remark }}</div>
+</div>
+{% endif %}
+
+<div class="sign-row">
+  <div class="sign-col">PREPARED BY</div>
+  <div class="sign-col">
+    SIGNATURE / STAMP
+    {% if seal_url %}<img class="seal-img" src="{{ seal_url }}" alt="seal">{% endif %}
+  </div>
+</div>
+
+<div class="footer">
+  Invoice {{ invoice_no }} · Generated on {{ ship_date }}
+</div>
+
+</body>
+</html>

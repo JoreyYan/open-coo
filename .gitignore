@@ -1,0 +1,20 @@
+# 依赖和构建产物
+node_modules/
+.next/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 密钥和本机文件:永远不要提交
+.env
+.env.*
+!.env.example
+*.local.json
+
+# 一键部署:deploy.json 是你公司的设置,.deploy/ 是部署记录(项目号、网址)
+deploy.json
+.deploy/
+
+# 助手本地运行时的数据
+dsh/.sandbox*/

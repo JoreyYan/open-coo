@@ -1,0 +1,3254 @@
+{
+  "_说明": "飞书多维表格的表结构模板(只有字段,没有记录)。用 tools/feishu_schema/init_tables.py 在你的飞书里建表,再把打印出来的表号填进 backend/site_config.json。由 dump_schema.py 从本公司的表导出并清理过。",
+  "bases": {
+    "ERP_APP_TOKEN": {
+      "tables": [
+        {
+          "config_key": "CUSTOMER_TABLE_ID",
+          "name": "客户列表",
+          "fields": [
+            {
+              "field_name": "简称",
+              "type": 1,
+              "ui_type": "Text",
+              "is_primary": true
+            },
+            {
+              "field_name": "客户代码",
+              "type": 1005,
+              "ui_type": "AutoNumber",
+              "property": {
+                "auto_serial": {
+                  "options": [
+                    {
+                      "type": "fixed_text",
+                      "value": "CUS-"
+                    },
+                    {
+                      "type": "system_number",
+                      "value": "3"
+                    }
+                  ],
+                  "type": "custom"
+                }
+              }
+            },
+            {
+              "field_name": "人员",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "数字",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "日期",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "关联",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "全称",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "客户_英文名",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "文本 8",
+              "type": 1,
+              "ui_type": "Text"
+            }
+          ]
+        },
+        {
+          "config_key": "ADDRESS_TABLE_ID",
+          "name": "客户收货地址",
+          "fields": [
+            {
+              "field_name": "地址别名",
+              "type": 1,
+              "ui_type": "Text",
+              "is_primary": true
+            },
+            {
+              "field_name": "收货人",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "收货电话",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "收货地址_英文",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "收货地址_中文",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "是否默认",
+              "type": 7,
+              "ui_type": "Checkbox"
+            },
+            {
+              "field_name": "备注",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "客户",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": true,
+                "table": "CUSTOMER_TABLE_ID"
+              }
+            }
+          ]
+        },
+        {
+          "config_key": "SELLER_TABLE_ID",
+          "name": "出货主体",
+          "fields": [
+            {
+              "field_name": "主体简称",
+              "type": 1,
+              "ui_type": "Text",
+              "is_primary": true
+            },
+            {
+              "field_name": "公司名_英文",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "公司名_中文",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "地址_英文",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "地址_中文",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "电话",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "邮箱",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "税号",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "备注",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "联系人",
+              "type": 1,
+              "ui_type": "Text"
+            }
+          ]
+        },
+        {
+          "config_key": "SUPPLIER_TABLE_ID",
+          "name": "供应商建档",
+          "fields": [
+            {
+              "field_name": "供应商厂家",
+              "type": 1,
+              "ui_type": "Text",
+              "is_primary": true
+            },
+            {
+              "field_name": "供应商厂家名称",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "主营业务范围",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "铝壳铝盖"
+                  },
+                  {
+                    "name": "PCB（快速打样）"
+                  },
+                  {
+                    "name": "铜线 "
+                  },
+                  {
+                    "name": "环氧板"
+                  },
+                  {
+                    "name": "绝缘纸"
+                  },
+                  {
+                    "name": "电阻"
+                  },
+                  {
+                    "name": "连接器"
+                  },
+                  {
+                    "name": "焊锡"
+                  },
+                  {
+                    "name": "环氧胶"
+                  },
+                  {
+                    "name": "电子线加工"
+                  },
+                  {
+                    "name": "热电偶"
+                  },
+                  {
+                    "name": "代理商"
+                  },
+                  {
+                    "name": "漆包扁铜线"
+                  },
+                  {
+                    "name": "代工厂"
+                  },
+                  {
+                    "name": "PCB板"
+                  },
+                  {
+                    "name": "深圳市众源精密电路"
+                  },
+                  {
+                    "name": "变压器"
+                  },
+                  {
+                    "name": "研发"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "联系人",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "邮箱",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "电话",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "供应商类别",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "变压器加工"
+                  },
+                  {
+                    "name": "PCB"
+                  },
+                  {
+                    "name": "磁芯"
+                  },
+                  {
+                    "name": "陶瓷"
+                  },
+                  {
+                    "name": "铜柱端子"
+                  },
+                  {
+                    "name": "排针端子"
+                  },
+                  {
+                    "name": "金属（铝制品、锡条）"
+                  },
+                  {
+                    "name": "螺丝螺母"
+                  },
+                  {
+                    "name": "胶"
+                  },
+                  {
+                    "name": "导热垫"
+                  },
+                  {
+                    "name": "线材"
+                  },
+                  {
+                    "name": "电子线套装"
+                  },
+                  {
+                    "name": "绝缘材料（套管，绝缘纸，绝缘薄膜）"
+                  },
+                  {
+                    "name": "电子元器件（电阻，电容）"
+                  },
+                  {
+                    "name": "连接器"
+                  },
+                  {
+                    "name": "电源模块"
+                  },
+                  {
+                    "name": "表面处理"
+                  },
+                  {
+                    "name": "治具"
+                  },
+                  {
+                    "name": "仪器"
+                  },
+                  {
+                    "name": "自家"
+                  },
+                  {
+                    "name": "纯四氟乙烯"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "类别代码",
+              "type": 20,
+              "ui_type": "Formula",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "供应商代码",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "关联",
+              "type": 4,
+              "ui_type": "MultiSelect",
+              "property": {
+                "options": []
+              }
+            },
+            {
+              "field_name": "关联 1",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "子件建档",
+              "type": 21,
+              "ui_type": "DuplexLink",
+              "property": {
+                "multiple": false,
+                "table": "SUBITEM_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "子件列表",
+              "type": 21,
+              "ui_type": "DuplexLink",
+              "property": {
+                "multiple": true,
+                "table": "BOM_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "付款方式",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "款到发货"
+                  },
+                  {
+                    "name": "货到付款"
+                  },
+                  {
+                    "name": "月结60天"
+                  },
+                  {
+                    "name": "月结90天"
+                  },
+                  {
+                    "name": "月结120天"
+                  },
+                  {
+                    "name": "月结30天"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "config_key": "PRODUCT_TABLE_ID",
+          "name": "产品型号",
+          "fields": [
+            {
+              "field_name": "产品名称",
+              "type": 1,
+              "ui_type": "Text",
+              "is_primary": true
+            },
+            {
+              "field_name": "产品料号",
+              "type": 20,
+              "ui_type": "Formula",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "流水号",
+              "type": 1005,
+              "ui_type": "AutoNumber",
+              "property": {
+                "auto_serial": {
+                  "options": [
+                    {
+                      "type": "system_number",
+                      "value": "4"
+                    }
+                  ],
+                  "type": "custom"
+                }
+              }
+            },
+            {
+              "field_name": "手动料号",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "自动料号",
+              "type": 20,
+              "ui_type": "Formula",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "重大版本号",
+              "type": 20,
+              "ui_type": "Formula",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "产品形态",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "电源半成品"
+                  },
+                  {
+                    "name": "变压器"
+                  },
+                  {
+                    "name": "电感"
+                  },
+                  {
+                    "name": "磁芯"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "绕线方式",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "PCB磁件"
+                  },
+                  {
+                    "name": "扁铜线磁件"
+                  },
+                  {
+                    "name": "利兹线磁件"
+                  },
+                  {
+                    "name": "圆铜线磁件"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "寄生料号",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "寄生料号使用次数",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0"
+              }
+            },
+            {
+              "field_name": "排除寄生流水号",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0"
+              }
+            },
+            {
+              "field_name": "创建时间-提取年度",
+              "type": 20,
+              "ui_type": "Formula",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "状态",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "小批量"
+                  },
+                  {
+                    "name": "结束"
+                  },
+                  {
+                    "name": "量产"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "说明",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "客户",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": true,
+                "table": "CUSTOMER_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "创建时间",
+              "type": 5,
+              "ui_type": "DateTime",
+              "property": {
+                "auto_fill": true,
+                "date_formatter": "yyyy/MM/dd"
+              }
+            },
+            {
+              "field_name": "报关品名",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "承认书",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "关联",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "关联 1",
+              "type": 4,
+              "ui_type": "MultiSelect",
+              "property": {
+                "options": []
+              }
+            },
+            {
+              "field_name": "关联 2",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "关联 3",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "关联 4",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "商品名称_英文",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "HS编码",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "材质",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "单件净重_KG",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.000"
+              }
+            },
+            {
+              "field_name": "单件毛重_KG",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.000"
+              }
+            },
+            {
+              "field_name": "客户料号",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "用途",
+              "type": 1,
+              "ui_type": "Text"
+            }
+          ]
+        },
+        {
+          "config_key": "SUBITEM_TABLE_ID",
+          "name": "子件建档",
+          "fields": [
+            {
+              "field_name": "产品名称",
+              "type": 1,
+              "ui_type": "Text",
+              "is_primary": true
+            },
+            {
+              "field_name": "类型",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "鐵芯 Core"
+                  },
+                  {
+                    "name": "PCB"
+                  },
+                  {
+                    "name": "套管 Tube"
+                  },
+                  {
+                    "name": "膠帶 Tape"
+                  },
+                  {
+                    "name": "線材 Wire"
+                  },
+                  {
+                    "name": "膠 Epoxy"
+                  },
+                  {
+                    "name": "凡立水 Varnish"
+                  },
+                  {
+                    "name": "絕緣物 Insulation"
+                  },
+                  {
+                    "name": "其他類 Other"
+                  },
+                  {
+                    "name": "电阻"
+                  },
+                  {
+                    "name": "电容"
+                  },
+                  {
+                    "name": "MOS"
+                  },
+                  {
+                    "name": "劳务"
+                  },
+                  {
+                    "name": "金属件 Met"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "物料编号",
+              "type": 1005,
+              "ui_type": "AutoNumber",
+              "property": {
+                "auto_serial": {
+                  "options": [
+                    {
+                      "type": "fixed_text",
+                      "value": "ZB-"
+                    },
+                    {
+                      "type": "system_number",
+                      "value": "6"
+                    }
+                  ],
+                  "type": "custom"
+                }
+              }
+            },
+            {
+              "field_name": "产品供应商",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "是否自采",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "全自采"
+                  },
+                  {
+                    "name": "部分自采"
+                  },
+                  {
+                    "name": "代工厂代采"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "生产厂家料号",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "在库数量",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0"
+              }
+            },
+            {
+              "field_name": "工艺说明",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "备料周期（周）",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.0"
+              }
+            },
+            {
+              "field_name": "代工厂流转料号",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "温度|阻燃等级",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "130℃  V-0"
+                  },
+                  {
+                    "name": "130℃\n  V-0"
+                  },
+                  {
+                    "name": "85℃"
+                  },
+                  {
+                    "name": "200℃\n  V-0"
+                  },
+                  {
+                    "name": "155℃\n  V-0"
+                  },
+                  {
+                    "name": "V-0\n  150℃"
+                  },
+                  {
+                    "name": "150℃"
+                  },
+                  {
+                    "name": "V-0\n  130℃"
+                  },
+                  {
+                    "name": "V-0"
+                  },
+                  {
+                    "name": "200℃"
+                  },
+                  {
+                    "name": "V-1\n  180℃"
+                  },
+                  {
+                    "name": "130℃ \n/V-0 "
+                  },
+                  {
+                    "name": "180℃/200℃"
+                  },
+                  {
+                    "name": "130℃"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "生产厂商list",
+              "type": 21,
+              "ui_type": "DuplexLink",
+              "property": {
+                "multiple": true,
+                "table": "SUPPLIER_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "UL FILE NO",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "承认书",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "关联产品",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": true,
+                "table": "PRODUCT_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "关联 1",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "从属产品  67kw",
+              "type": 4,
+              "ui_type": "MultiSelect",
+              "property": {
+                "options": []
+              }
+            },
+            {
+              "field_name": "父记录 2",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": false,
+                "table": "SUBITEM_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "67kw",
+              "type": 1,
+              "ui_type": "Text"
+            }
+          ]
+        },
+        {
+          "config_key": "BOM_TABLE_ID",
+          "name": "子件列表",
+          "fields": [
+            {
+              "field_name": "从属产品",
+              "type": 4,
+              "ui_type": "MultiSelect",
+              "property": {
+                "options": []
+              }
+            },
+            {
+              "field_name": "物料名称",
+              "type": 1,
+              "ui_type": "Text",
+              "is_primary": true
+            },
+            {
+              "field_name": "类型",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "鐵芯 Core"
+                  },
+                  {
+                    "name": "PCB"
+                  },
+                  {
+                    "name": "套管 Tube"
+                  },
+                  {
+                    "name": "膠帶 Tape"
+                  },
+                  {
+                    "name": "線材 Wire"
+                  },
+                  {
+                    "name": "膠 Epoxy"
+                  },
+                  {
+                    "name": "凡立水 Varnish"
+                  },
+                  {
+                    "name": "絕緣物 Insulation"
+                  },
+                  {
+                    "name": "其他類 Other"
+                  },
+                  {
+                    "name": "电阻"
+                  },
+                  {
+                    "name": "电容"
+                  },
+                  {
+                    "name": "MOS"
+                  },
+                  {
+                    "name": "劳务"
+                  },
+                  {
+                    "name": "金属件 Met"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "生产厂家型号规格",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "是否认证",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "协商"
+                  },
+                  {
+                    "name": "是"
+                  },
+                  {
+                    "name": "否"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "生产厂家料号",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "认证号码",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": []
+              }
+            },
+            {
+              "field_name": "在库数量",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0"
+              }
+            },
+            {
+              "field_name": "工艺说明",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "备料周期（周）",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.0"
+              }
+            },
+            {
+              "field_name": "代工厂流转料号",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "温度|阻燃等级",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "130℃  V-0"
+                  },
+                  {
+                    "name": "130℃\n  V-0"
+                  },
+                  {
+                    "name": "85℃"
+                  },
+                  {
+                    "name": "200℃\n  V-0"
+                  },
+                  {
+                    "name": "155℃\n  V-0"
+                  },
+                  {
+                    "name": "V-0\n  150℃"
+                  },
+                  {
+                    "name": "150℃"
+                  },
+                  {
+                    "name": "V-0\n  130℃"
+                  },
+                  {
+                    "name": "V-0"
+                  },
+                  {
+                    "name": "200℃"
+                  },
+                  {
+                    "name": "V-1\n  180℃"
+                  },
+                  {
+                    "name": "130℃ \n/V-0 "
+                  },
+                  {
+                    "name": "180℃/200℃"
+                  },
+                  {
+                    "name": "130℃"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "生产厂商list",
+              "type": 21,
+              "ui_type": "DuplexLink",
+              "property": {
+                "multiple": true,
+                "table": "SUPPLIER_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "UL FILE NO",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "承认书",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "关联",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "关联 1",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "是否自采",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "全自采"
+                  },
+                  {
+                    "name": "部分自采"
+                  },
+                  {
+                    "name": "代工厂代采"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "物料序列号",
+              "type": 1005,
+              "ui_type": "AutoNumber",
+              "property": {
+                "auto_serial": {
+                  "options": [
+                    {
+                      "type": "system_number",
+                      "value": "6"
+                    }
+                  ],
+                  "type": "custom"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "config_key": "COST_TABLE_ID",
+          "name": "产品成本表",
+          "fields": [
+            {
+              "field_name": "文本",
+              "type": 1,
+              "ui_type": "Text",
+              "is_primary": true
+            },
+            {
+              "field_name": "产品",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": false,
+                "table": "PRODUCT_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "综合成本_含税",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.00"
+              }
+            },
+            {
+              "field_name": "开模分摊",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.00"
+              }
+            },
+            {
+              "field_name": "目标毛利率(%)",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.0"
+              }
+            },
+            {
+              "field_name": "对外报价",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.00"
+              }
+            },
+            {
+              "field_name": "备注",
+              "type": 1,
+              "ui_type": "Text"
+            }
+          ]
+        },
+        {
+          "config_key": "ORDER_TABLE_ID",
+          "name": "订单",
+          "fields": [
+            {
+              "field_name": "下单日期",
+              "type": 1,
+              "ui_type": "Text",
+              "is_primary": true
+            },
+            {
+              "field_name": "产品",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": false,
+                "table": "PRODUCT_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "订单号码",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "订单状态",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "已下单"
+                  },
+                  {
+                    "name": "预下单"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "PAYMENT TERMS",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": []
+              }
+            },
+            {
+              "field_name": "客户",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": true,
+                "table": "CUSTOMER_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "智子料号",
+              "type": 19,
+              "ui_type": "Lookup",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "单价（RMB）",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "下单数量（QTY）",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0"
+              }
+            },
+            {
+              "field_name": "PromiseDate",
+              "type": 5,
+              "ui_type": "DateTime",
+              "property": {
+                "auto_fill": false,
+                "date_formatter": "yyyy/MM/dd"
+              }
+            },
+            {
+              "field_name": "已出数量",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "差额数量",
+              "type": 20,
+              "ui_type": "Formula",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "是否完结",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "订单完结"
+                  },
+                  {
+                    "name": "未完结"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "备注",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "订单附件",
+              "type": 17,
+              "ui_type": "Attachment"
+            }
+          ]
+        },
+        {
+          "config_key": "DELIVERY_TABLE_ID",
+          "name": "交付计划批次",
+          "fields": [
+            {
+              "field_name": "项次",
+              "type": 1,
+              "ui_type": "Text",
+              "is_primary": true
+            },
+            {
+              "field_name": "客户料号",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "智子料号",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "料品说明",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "订单数量",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.0"
+              }
+            },
+            {
+              "field_name": "客户需求日",
+              "type": 5,
+              "ui_type": "DateTime",
+              "property": {
+                "auto_fill": false,
+                "date_formatter": "yyyy/MM/dd"
+              }
+            },
+            {
+              "field_name": "厂商回复日",
+              "type": 5,
+              "ui_type": "DateTime",
+              "property": {
+                "auto_fill": false,
+                "date_formatter": "yyyy/MM/dd"
+              }
+            },
+            {
+              "field_name": "催料日期",
+              "type": 5,
+              "ui_type": "DateTime",
+              "property": {
+                "auto_fill": false,
+                "date_formatter": "yyyy/MM/dd"
+              }
+            },
+            {
+              "field_name": "厂区",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "采购人员",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "紧急度",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "正常"
+                  },
+                  {
+                    "name": "急"
+                  },
+                  {
+                    "name": "NG"
+                  },
+                  {
+                    "name": "遲"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "客户备注",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "供应商主体",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "供应商代码",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "订单类型",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "發貨單"
+                  },
+                  {
+                    "name": "PO項目"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "订单日期",
+              "type": 5,
+              "ui_type": "DateTime",
+              "property": {
+                "auto_fill": false,
+                "date_formatter": "yyyy/MM/dd"
+              }
+            },
+            {
+              "field_name": "预计天数",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.0"
+              }
+            },
+            {
+              "field_name": "批次序号",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.0"
+              }
+            },
+            {
+              "field_name": "计划交付数量",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.0"
+              }
+            },
+            {
+              "field_name": "计划交付日期",
+              "type": 5,
+              "ui_type": "DateTime",
+              "property": {
+                "auto_fill": false,
+                "date_formatter": "yyyy/MM/dd"
+              }
+            },
+            {
+              "field_name": "实际交付数量",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.0"
+              }
+            },
+            {
+              "field_name": "实际交付日期",
+              "type": 5,
+              "ui_type": "DateTime",
+              "property": {
+                "auto_fill": false,
+                "date_formatter": "yyyy/MM/dd"
+              }
+            },
+            {
+              "field_name": "交付状态",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "待交付"
+                  },
+                  {
+                    "name": "部分交付"
+                  },
+                  {
+                    "name": "已交付"
+                  },
+                  {
+                    "name": "逾期"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "备注",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "关联订单",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": true,
+                "table": "ORDER_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "客户订单号",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "出货明细",
+              "type": 21,
+              "ui_type": "DuplexLink",
+              "property": {
+                "multiple": true,
+                "table": "INVOICE_DETAIL_ID"
+              }
+            }
+          ]
+        },
+        {
+          "config_key": "INVOICE_MASTER_ID",
+          "name": "INV出货单主表",
+          "fields": [
+            {
+              "field_name": "INVOICE号",
+              "type": 1,
+              "ui_type": "Text",
+              "is_primary": true
+            },
+            {
+              "field_name": "出货日期",
+              "type": 5,
+              "ui_type": "DateTime",
+              "property": {
+                "auto_fill": false,
+                "date_formatter": "yyyy/MM/dd"
+              }
+            },
+            {
+              "field_name": "下单日期",
+              "type": 5,
+              "ui_type": "DateTime",
+              "property": {
+                "auto_fill": false,
+                "date_formatter": "yyyy/MM/dd"
+              }
+            },
+            {
+              "field_name": "运输方式",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "BY AIR"
+                  },
+                  {
+                    "name": "BY SEA"
+                  },
+                  {
+                    "name": "BY TRUCK"
+                  },
+                  {
+                    "name": "BY EXPRESS"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "价格条款",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "DDP"
+                  },
+                  {
+                    "name": "FOB"
+                  },
+                  {
+                    "name": "CIF"
+                  },
+                  {
+                    "name": "EXW"
+                  },
+                  {
+                    "name": "DAP"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "主要产品类别",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "变压器"
+                  },
+                  {
+                    "name": "电感"
+                  },
+                  {
+                    "name": "变压器+电感"
+                  },
+                  {
+                    "name": "其他"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "出货阶段",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "研发(包括小批量)"
+                  },
+                  {
+                    "name": "量产"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "当日第几单",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.0"
+              }
+            },
+            {
+              "field_name": "PAYMENT_TERMS",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "合同号",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "起运地",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "目的地",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "船名航次",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "箱数",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.0"
+              }
+            },
+            {
+              "field_name": "毛重_KG",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.0"
+              }
+            },
+            {
+              "field_name": "净重_KG",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.0"
+              }
+            },
+            {
+              "field_name": "体积_CBM",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.0"
+              }
+            },
+            {
+              "field_name": "托盘数",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0"
+              }
+            },
+            {
+              "field_name": "备注",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "INVOICE_PDF",
+              "type": 17,
+              "ui_type": "Attachment"
+            },
+            {
+              "field_name": "PL_PDF",
+              "type": 17,
+              "ui_type": "Attachment"
+            },
+            {
+              "field_name": "客户",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": true,
+                "table": "CUSTOMER_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "出货主体",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": true,
+                "table": "SELLER_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "收货地址",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": true,
+                "table": "ADDRESS_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "关联出库单",
+              "type": 21,
+              "ui_type": "DuplexLink",
+              "property": {
+                "multiple": true,
+                "table": "OUTBOUND_MASTER_ID"
+              }
+            }
+          ]
+        },
+        {
+          "config_key": "INVOICE_DETAIL_ID",
+          "name": "INV出货明细",
+          "fields": [
+            {
+              "field_name": "明细编号",
+              "type": 1005,
+              "ui_type": "AutoNumber",
+              "is_primary": true,
+              "property": {
+                "auto_serial": {
+                  "type": "auto_increment_number"
+                }
+              }
+            },
+            {
+              "field_name": "客户订单号",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "产品",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "智子料号",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "报关品名",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "商品名称_英文",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "HS编码",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "材质",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "数量",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.0"
+              }
+            },
+            {
+              "field_name": "单价_RMB",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.0"
+              }
+            },
+            {
+              "field_name": "单件重量_KG",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.0"
+              }
+            },
+            {
+              "field_name": "下单人",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "备注",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "关联出货单",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": true,
+                "table": "INVOICE_MASTER_ID"
+              }
+            },
+            {
+              "field_name": "关联订单",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": true,
+                "table": "ORDER_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "金额_RMB",
+              "type": 20,
+              "ui_type": "Formula",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "包装方式",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "箱数",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0"
+              }
+            },
+            {
+              "field_name": "毛重_KG",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.00"
+              }
+            },
+            {
+              "field_name": "体积_CBM",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.000"
+              }
+            },
+            {
+              "field_name": "单件毛重_KG",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.000"
+              }
+            },
+            {
+              "field_name": "关联交付批次",
+              "type": 21,
+              "ui_type": "DuplexLink",
+              "property": {
+                "multiple": true,
+                "table": "DELIVERY_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "关联出库记录",
+              "type": 21,
+              "ui_type": "DuplexLink",
+              "property": {
+                "multiple": true,
+                "table": "OUTBOUND_DETAIL_ID"
+              }
+            }
+          ]
+        },
+        {
+          "config_key": "OUTBOUND_MASTER_ID",
+          "name": "出库单头表",
+          "fields": [
+            {
+              "field_name": "出库单号",
+              "type": 1,
+              "ui_type": "Text",
+              "is_primary": true
+            },
+            {
+              "field_name": "出库日期",
+              "type": 5,
+              "ui_type": "DateTime",
+              "property": {
+                "auto_fill": false,
+                "date_formatter": "yyyy/MM/dd"
+              }
+            },
+            {
+              "field_name": "供应商",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": false,
+                "table": "SUPPLIER_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "客户",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": false,
+                "table": "CUSTOMER_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "收货人/对接人",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "用途分类",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "生产"
+                  },
+                  {
+                    "name": "打样"
+                  },
+                  {
+                    "name": "验证"
+                  },
+                  {
+                    "name": "实验"
+                  },
+                  {
+                    "name": "借出"
+                  },
+                  {
+                    "name": "返工"
+                  },
+                  {
+                    "name": "其他"
+                  },
+                  {
+                    "name": "出货"
+                  },
+                  {
+                    "name": "报废"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "服务项目",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": false,
+                "table": "PRODUCT_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "关联订单",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "物流单号",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "备注",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "PDF文件",
+              "type": 17,
+              "ui_type": "Attachment"
+            },
+            {
+              "field_name": "出货单主表",
+              "type": 21,
+              "ui_type": "DuplexLink",
+              "property": {
+                "multiple": true,
+                "table": "INVOICE_MASTER_ID"
+              }
+            }
+          ]
+        },
+        {
+          "config_key": "OUTBOUND_DETAIL_ID",
+          "name": "出库记录",
+          "fields": [
+            {
+              "field_name": "出库编号",
+              "type": 1,
+              "ui_type": "Text",
+              "is_primary": true
+            },
+            {
+              "field_name": "出库数量",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.0"
+              }
+            },
+            {
+              "field_name": "出库日期",
+              "type": 5,
+              "ui_type": "DateTime",
+              "property": {
+                "auto_fill": false,
+                "date_formatter": "yyyy/MM/dd"
+              }
+            },
+            {
+              "field_name": "用途分类",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "生产"
+                  },
+                  {
+                    "name": "研发"
+                  },
+                  {
+                    "name": "出货"
+                  },
+                  {
+                    "name": "验证"
+                  },
+                  {
+                    "name": "实验"
+                  },
+                  {
+                    "name": "借出"
+                  },
+                  {
+                    "name": "返工"
+                  },
+                  {
+                    "name": "其他"
+                  },
+                  {
+                    "name": "打样"
+                  },
+                  {
+                    "name": "报废"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "经办人",
+              "type": 11,
+              "ui_type": "User",
+              "property": {
+                "multiple": true
+              }
+            },
+            {
+              "field_name": "备注",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "物料",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": false,
+                "table": "SUBITEM_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "服务项目",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": false,
+                "table": "PRODUCT_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "关联仓库批次",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": false,
+                "table": "WAREHOUSE_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "关联出库单号",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "我们的料号",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "工厂编号",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "出货明细",
+              "type": 21,
+              "ui_type": "DuplexLink",
+              "property": {
+                "multiple": true,
+                "table": "INVOICE_DETAIL_ID"
+              }
+            }
+          ]
+        },
+        {
+          "config_key": "WAREHOUSE_TABLE_ID",
+          "name": "仓库",
+          "fields": [
+            {
+              "field_name": "库存编码",
+              "type": 1005,
+              "ui_type": "AutoNumber",
+              "is_primary": true,
+              "property": {
+                "auto_serial": {
+                  "options": [
+                    {
+                      "type": "created_time",
+                      "value": "yyyyMMdd"
+                    },
+                    {
+                      "type": "fixed_text",
+                      "value": "-"
+                    },
+                    {
+                      "type": "system_number",
+                      "value": "3"
+                    }
+                  ],
+                  "type": "custom"
+                }
+              }
+            },
+            {
+              "field_name": "采购订单",
+              "type": 19,
+              "ui_type": "Lookup",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "关联采购订单",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": false,
+                "table": "PURCHASE_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "物料",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": false,
+                "table": "SUBITEM_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "BOMID",
+              "type": 19,
+              "ui_type": "Lookup",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "供应商",
+              "type": 19,
+              "ui_type": "Lookup",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "采购数量",
+              "type": 19,
+              "ui_type": "Lookup",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "入库数量",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "出库数量",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0"
+              }
+            },
+            {
+              "field_name": "在库数量",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0"
+              }
+            },
+            {
+              "field_name": "入库单价",
+              "type": 19,
+              "ui_type": "Lookup",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "入库时间",
+              "type": 5,
+              "ui_type": "DateTime",
+              "property": {
+                "auto_fill": false,
+                "date_formatter": "yyyy/MM/dd"
+              }
+            },
+            {
+              "field_name": "关联产品",
+              "type": 19,
+              "ui_type": "Lookup",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "收货人",
+              "type": 11,
+              "ui_type": "User",
+              "property": {
+                "multiple": true
+              }
+            },
+            {
+              "field_name": "历史采购数量",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0"
+              }
+            },
+            {
+              "field_name": "备注",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "批次备注",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "入库单PDF",
+              "type": 17,
+              "ui_type": "Attachment"
+            }
+          ]
+        },
+        {
+          "config_key": "QUOTE_TABLE_ID",
+          "name": "报价记录表",
+          "fields": [
+            {
+              "field_name": "文本",
+              "type": 1,
+              "ui_type": "Text",
+              "is_primary": true
+            },
+            {
+              "field_name": "客户",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": false,
+                "table": "CUSTOMER_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "报价产品",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": true,
+                "table": "PRODUCT_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "报价日期",
+              "type": 5,
+              "ui_type": "DateTime",
+              "property": {
+                "auto_fill": true,
+                "date_formatter": "yyyy/MM/dd"
+              }
+            },
+            {
+              "field_name": "有效期(天)",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0"
+              }
+            },
+            {
+              "field_name": "PDF附件",
+              "type": 17,
+              "ui_type": "Attachment"
+            },
+            {
+              "field_name": "备注",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "报价单号",
+              "type": 1005,
+              "ui_type": "AutoNumber",
+              "property": {
+                "auto_serial": {
+                  "type": "auto_increment_number"
+                }
+              }
+            },
+            {
+              "field_name": "报价编号",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "产品料号",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "梯度报价JSON",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "总金额参考",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.0"
+              }
+            },
+            {
+              "field_name": "创建人",
+              "type": 1,
+              "ui_type": "Text"
+            }
+          ]
+        },
+        {
+          "config_key": "PURCHASE_TABLE_ID",
+          "name": "采购表",
+          "fields": [
+            {
+              "field_name": "订单号",
+              "type": 1,
+              "ui_type": "Text",
+              "is_primary": true
+            },
+            {
+              "field_name": "服务项目",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": true,
+                "table": "PRODUCT_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "采购目的",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "研发样品"
+                  },
+                  {
+                    "name": "批量"
+                  },
+                  {
+                    "name": "预采购"
+                  },
+                  {
+                    "name": "模具"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "是否到货",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "全部到货"
+                  },
+                  {
+                    "name": "部分到货"
+                  },
+                  {
+                    "name": "未到货"
+                  },
+                  {
+                    "name": "已发货"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "付款状态",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "已开单，未付款"
+                  },
+                  {
+                    "name": "待开单"
+                  },
+                  {
+                    "name": "已付款"
+                  },
+                  {
+                    "name": "已取消"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "发票",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "采购主体",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": []
+              }
+            },
+            {
+              "field_name": "采购标的",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": true,
+                "table": "SUBITEM_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "额外描述",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "供应商",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": false,
+                "table": "SUPPLIER_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "备注",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "数量",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "单位",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "套"
+                  },
+                  {
+                    "name": "件"
+                  },
+                  {
+                    "name": "pcs"
+                  },
+                  {
+                    "name": "只"
+                  },
+                  {
+                    "name": "付"
+                  },
+                  {
+                    "name": "颗"
+                  },
+                  {
+                    "name": "米"
+                  },
+                  {
+                    "name": "卷"
+                  },
+                  {
+                    "name": "KG"
+                  },
+                  {
+                    "name": "片"
+                  },
+                  {
+                    "name": "根"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "地址或货带商",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "材料采购"
+                  },
+                  {
+                    "name": "加工"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "付款方式",
+              "type": 19,
+              "ui_type": "Lookup",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "税率",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "%"
+              }
+            },
+            {
+              "field_name": "单价",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "金额(含税)",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "收货地址",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": []
+              }
+            },
+            {
+              "field_name": "收货联系人",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": []
+              }
+            },
+            {
+              "field_name": "交易币种",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "CNY"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "采购",
+              "type": 11,
+              "ui_type": "User",
+              "property": {
+                "multiple": false
+              }
+            },
+            {
+              "field_name": "工程费",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.00"
+              }
+            },
+            {
+              "field_name": "治具费",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.00"
+              }
+            },
+            {
+              "field_name": "测试架",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.00"
+              }
+            },
+            {
+              "field_name": "交货日期",
+              "type": 5,
+              "ui_type": "DateTime",
+              "property": {
+                "auto_fill": false,
+                "date_formatter": "yyyy/MM/dd"
+              }
+            },
+            {
+              "field_name": "生成采购单",
+              "type": 3001,
+              "ui_type": "Button"
+            },
+            {
+              "field_name": "采购单",
+              "type": 17,
+              "ui_type": "Attachment"
+            },
+            {
+              "field_name": "型号规格1",
+              "type": 19,
+              "ui_type": "Lookup",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "型号规格",
+              "type": 20,
+              "ui_type": "Formula",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "供应商代码",
+              "type": 19,
+              "ui_type": "Lookup",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "联系人",
+              "type": 19,
+              "ui_type": "Lookup",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "供应商电话",
+              "type": 19,
+              "ui_type": "Lookup",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "父记录 3",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": false,
+                "table": "PURCHASE_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "父记录 4",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": false,
+                "table": "PURCHASE_TABLE_ID"
+              }
+            },
+            {
+              "field_name": "采购时间",
+              "type": 1001,
+              "ui_type": "CreatedTime",
+              "property": {
+                "date_formatter": "yyyy/MM/dd HH:mm"
+              }
+            },
+            {
+              "field_name": "草单状态",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "草稿"
+                  },
+                  {
+                    "name": "待审批"
+                  },
+                  {
+                    "name": "已审批"
+                  },
+                  {
+                    "name": "已驳回"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "请购人",
+              "type": 11,
+              "ui_type": "User",
+              "property": {
+                "multiple": false
+              }
+            },
+            {
+              "field_name": "审批意见",
+              "type": 1,
+              "ui_type": "Text"
+            }
+          ]
+        },
+        {
+          "config_key": "PROCUREMENT_EXEC_TABLE_ID",
+          "name": "采购执行",
+          "fields": [
+            {
+              "field_name": "订单号",
+              "type": 1,
+              "ui_type": "Text",
+              "is_primary": true
+            },
+            {
+              "field_name": "服务项目",
+              "type": 19,
+              "ui_type": "Lookup",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "采购标的",
+              "type": 19,
+              "ui_type": "Lookup",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "采购时间",
+              "type": 19,
+              "ui_type": "Lookup",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "收货人",
+              "type": 19,
+              "ui_type": "Lookup",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "交期进展",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "交期",
+              "type": 5,
+              "ui_type": "DateTime",
+              "property": {
+                "auto_fill": false,
+                "date_formatter": "yyyy/MM/dd"
+              }
+            },
+            {
+              "field_name": "采购数量",
+              "type": 19,
+              "ui_type": "Lookup",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "到货状态",
+              "type": 19,
+              "ui_type": "Lookup",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            },
+            {
+              "field_name": "入料检测",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "实际到货数量",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "实际到货日期",
+              "type": 5,
+              "ui_type": "DateTime",
+              "property": {
+                "auto_fill": false,
+                "date_formatter": "yyyy/MM/dd"
+              }
+            },
+            {
+              "field_name": "物料名称",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "下单数量_本行",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.0"
+              }
+            },
+            {
+              "field_name": "付款状态",
+              "type": 19,
+              "ui_type": "Lookup",
+              "note": "原字段的部分设置含本公司信息,已去掉,请按需补"
+            }
+          ]
+        },
+        {
+          "config_key": "QC_TABLE_ID",
+          "name": "来料检验记录",
+          "fields": [
+            {
+              "field_name": "检验单号",
+              "type": 1,
+              "ui_type": "Text",
+              "is_primary": true
+            },
+            {
+              "field_name": "收货日期",
+              "type": 5,
+              "ui_type": "DateTime",
+              "property": {
+                "auto_fill": false,
+                "date_formatter": "yyyy/MM/dd"
+              }
+            },
+            {
+              "field_name": "供应商",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "物料名称",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "批次/型号",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "收货数量",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.0"
+              }
+            },
+            {
+              "field_name": "检验数量",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.0"
+              }
+            },
+            {
+              "field_name": "不良数量",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.0"
+              }
+            },
+            {
+              "field_name": "不良描述",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "处理结果",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "不良类型",
+              "type": 4,
+              "ui_type": "MultiSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "外观不良"
+                  },
+                  {
+                    "name": "尺寸偏差"
+                  },
+                  {
+                    "name": "电气性能"
+                  },
+                  {
+                    "name": "功能异常"
+                  },
+                  {
+                    "name": "包装损坏"
+                  },
+                  {
+                    "name": "数量不符"
+                  },
+                  {
+                    "name": "其他"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "处理方式",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "退货"
+                  },
+                  {
+                    "name": "让步接收"
+                  },
+                  {
+                    "name": "返工后入库"
+                  },
+                  {
+                    "name": "报废"
+                  },
+                  {
+                    "name": "待定"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "跟进状态",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "待处理"
+                  },
+                  {
+                    "name": "已反馈供应商"
+                  },
+                  {
+                    "name": "已解决"
+                  },
+                  {
+                    "name": "关闭"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "不良图片",
+              "type": 17,
+              "ui_type": "Attachment"
+            },
+            {
+              "field_name": "负责人",
+              "type": 11,
+              "ui_type": "User",
+              "property": {
+                "multiple": true
+              }
+            },
+            {
+              "field_name": "关联入库记录",
+              "type": 18,
+              "ui_type": "SingleLink",
+              "property": {
+                "multiple": false,
+                "table": "WAREHOUSE_TABLE_ID"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "TEST_BASE_TOKEN": {
+      "tables": [
+        {
+          "config_key": "DEPLOY_TABLE_ID",
+          "name": "_工位",
+          "fields": [
+            {
+              "field_name": "多行文本",
+              "type": 1,
+              "ui_type": "Text",
+              "is_primary": true
+            },
+            {
+              "field_name": "工位ID",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "公司",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "产线",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "工段",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "说明",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "启用",
+              "type": 3,
+              "ui_type": "SingleSelect",
+              "property": {
+                "options": [
+                  {
+                    "name": "启用"
+                  },
+                  {
+                    "name": "停用"
+                  }
+                ]
+              }
+            },
+            {
+              "field_name": "注册时间",
+              "type": 5,
+              "ui_type": "DateTime",
+              "property": {
+                "auto_fill": false,
+                "date_formatter": "yyyy/MM/dd"
+              }
+            }
+          ]
+        },
+        {
+          "config_key": "PARAM_TABLE_ID",
+          "name": "_产品参数",
+          "fields": [
+            {
+              "field_name": "多行文本",
+              "type": 1,
+              "ui_type": "Text",
+              "is_primary": true
+            },
+            {
+              "field_name": "工位ID",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "产品编号",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "产品名称",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "配置JSON",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "版本",
+              "type": 2,
+              "ui_type": "Number",
+              "property": {
+                "formatter": "0.0"
+              }
+            },
+            {
+              "field_name": "更新时间",
+              "type": 5,
+              "ui_type": "DateTime",
+              "property": {
+                "auto_fill": false,
+                "date_formatter": "yyyy/MM/dd"
+              }
+            },
+            {
+              "field_name": "更新人",
+              "type": 1,
+              "ui_type": "Text"
+            }
+          ]
+        },
+        {
+          "config_key": "RELEASE_TABLE_ID",
+          "name": "_软件版本",
+          "fields": [
+            {
+              "field_name": "版本号",
+              "type": 1,
+              "ui_type": "Text",
+              "is_primary": true
+            },
+            {
+              "field_name": "说明",
+              "type": 1,
+              "ui_type": "Text"
+            },
+            {
+              "field_name": "安装包",
+              "type": 17,
+              "ui_type": "Attachment"
+            },
+            {
+              "field_name": "发布时间",
+              "type": 5,
+              "ui_type": "DateTime",
+              "property": {
+                "auto_fill": false,
+                "date_formatter": "yyyy/MM/dd"
+              }
+            },
+            {
+              "field_name": "软件",
+              "type": 1,
+              "ui_type": "Text"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>采购订单</title>
+    <style>
+        @page {
+            size: A4 landscape;
+            margin: 15mm;
+        }
+
+        body {
+            font-family: 'NotoSans', 'SimSun', 'Microsoft YaHei', sans-serif;
+            font-size: 10pt;
+            line-height: 1.3;
+            margin: 20px;
+            max-width: 297mm;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 10px;
+            border-top: 2px solid #000;
+            padding-top: 10px;
+        }
+
+        .company-name {
+            font-size: 18pt;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .doc-title {
+            font-size: 16pt;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+            font-size: 9pt;
+        }
+
+        .info-table {
+            border: 1px solid #000;
+            margin-bottom: 15px;
+        }
+
+        .info-table td {
+            border: 1px solid #000;
+            padding: 5px 8px;
+            vertical-align: middle;
+        }
+
+        .info-table .label-cell {
+            background-color: #f0f0f0;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .details-table {
+            border: 1px solid #000;
+        }
+
+        .details-table th {
+            border: 1px solid #000;
+            background-color: #f0f0f0;
+            padding: 5px 3px;
+            font-weight: bold;
+            text-align: center;
+            font-size: 8pt;
+        }
+
+        .details-table td {
+            border: 1px solid #000;
+            padding: 5px 3px;
+            text-align: center;
+            font-size: 8pt;
+        }
+
+        .details-table td.left-align {
+            text-align: left;
+        }
+
+        .total-row {
+            font-weight: bold;
+            background-color: #f9f9f9;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="company-name">{{ company_name }}</div>
+        <div class="doc-title">采购订单</div>
+    </div>
+
+    <table class="info-table">
+        <!-- 第1行：订单号 | 采购类别 -->
+        <tr>
+            <td class="label-cell" style="width:12%;">订单号：</td>
+            <td style="width:26%;">{{ order_number }}</td>
+            <td colspan="2" style="width:24%;"></td>
+            <td class="label-cell" style="width:12%;">采购类别：</td>
+            <td colspan="3" style="width:26%;">采购订单</td>
+        </tr>
+        <!-- 第2行：供应商 | 采购主体 -->
+        <tr>
+            <td class="label-cell">供应商</td>
+            <td colspan="3">{{ supplier }}</td>
+            <td colspan="4">{{ company_name }}</td>
+        </tr>
+        <!-- 第3行：联系人 | 供应商代码 | 地址 -->
+        <tr>
+            <td class="label-cell">联系人</td>
+            <td>{{ contact_person }}</td>
+            <td class="label-cell">供应商代码</td>
+            <td>{{ supplier_code }}</td>
+            <td class="label-cell">地址</td>
+            <td colspan="3">{{ delivery_address }}</td>
+        </tr>
+        <!-- 第4行：地址或货带商 | 收货联系人 | 采购员 -->
+        <tr>
+            <td class="label-cell">地址或货带商</td>
+            <td colspan="3">材料采购</td>
+            <td class="label-cell">收货联系人</td>
+            <td>{{ receiver_contact }}</td>
+            <td class="label-cell">采购员</td>
+            <td>{{ purchaser }}</td>
+        </tr>
+        <!-- 第5行：供应商电话 | 税率 | 收货人电话 | 采购日期 -->
+        <tr>
+            <td class="label-cell">供应商电话</td>
+            <td>{{ supplier_phone }}</td>
+            <td class="label-cell">税率</td>
+            <td>{{ tax_rate }}</td>
+            <td class="label-cell">收货人电话</td>
+            <td>{{ receiver_phone }}</td>
+            <td class="label-cell">采购日期</td>
+            <td>{{ purchase_date }}</td>
+        </tr>
+        <!-- 第6行：交易币种 | 付款方式 | 备注 -->
+        <tr>
+            <td class="label-cell">交易币种</td>
+            <td>{{ currency }}</td>
+            <td class="label-cell">付款方式</td>
+            <td>{{ payment_method }}</td>
+            <td class="label-cell">备注：</td>
+            <td colspan="3">{{ remark }}</td>
+        </tr>
+    </table>
+
+    <table class="details-table">
+        <thead>
+            <tr>
+                <th style="width: 5%;">编码</th>
+                <th style="width: 20%;">描述</th>
+                <th style="width: 8%;">制造商</th>
+                <th style="width: 12%;">制造商型号</th>
+                <th style="width: 5%;">数量</th>
+                <th style="width: 4%;">单位</th>
+                <th style="width: 8%;">交货日期</th>
+                <th style="width: 6%;">单价</th>
+                <th style="width: 6%;">工单号</th>
+                <th style="width: 5%;">工程费</th>
+                <th style="width: 5%;">治具费</th>
+                <th style="width: 6%;">测试架<br/>模具费</th>
+                <th style="width: 7%;">金额(含税)</th>
+                <th style="width: 5%;">备注</th>
+            </tr>
+        </thead>
+        <tbody>
+            <!-- 明细行 -->
+            {% for item in details %}
+            <tr>
+                <td>{{ item.code }}</td>
+                <td class="left-align">{{ item.description }}</td>
+                <td>{{ item.manufacturer }}</td>
+                <td>{{ item.model }}</td>
+                <td>{{ item.quantity }}</td>
+                <td>{{ item.unit }}</td>
+                <td>{{ item.delivery_date }}</td>
+                <td>{{ item.unit_price }}</td>
+                <td>{{ item.work_order }}</td>
+                <td>{{ item.engineering_fee }}</td>
+                <td>{{ item.fixture_fee }}</td>
+                <td>{{ item.test_fixture_fee }}</td>
+                <td>{{ item.amount }}</td>
+                <td>{{ item.item_remark }}</td>
+            </tr>
+            {% endfor %}
+
+            <!-- 以下空白行 - 紧跟在明细行后面 -->
+            <tr>
+                <td></td>
+                <td class="left-align">以下空白</td>
+                <td colspan="12"></td>
+            </tr>
+
+            <!-- 空行填充（如果需要） -->
+            {% if empty_rows > 0 %}
+            {% for i in range(empty_rows) %}
+            <tr>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td>0</td>
+                <td>0</td>
+                <td>0</td>
+                <td>0.00</td>
+                <td></td>
+            </tr>
+            {% endfor %}
+            {% endif %}
+
+            <!-- 合计行 -->
+            <tr class="total-row">
+                <td colspan="12">合计</td>
+                <td colspan="2">{{ total_amount }}</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <!-- 5列2行表格：左2列备注 + 右4列签名 -->
+    <table style="width:100%; border-collapse:collapse; margin-top: 10px; border: 1px solid #000;">
+        <tr>
+            <!-- 左侧2列合并：备注 -->
+            <td colspan="2" rowspan="2" style="width:50%; border: 1px solid #000; padding: 10px; vertical-align: top; font-size: 9pt;">
+                <div style="font-weight: bold; margin-bottom: 5px;">备 注：</div>
+                <ol style="margin: 0; padding-left: 20px; line-height: 1.5;">
+                    <li>收到订单后4小时内回复交货日期，如24小时未回传，视为默认<br/>务必准时交货，有问题及时通知采购员</li>
+                    <li>交期如有修改我司另行通知</li>
+                    <li>所有物品必须贴上物料标签，含订单号码、物料编码、数量、批次等</li>
+                    <li>工单在交货后15天内必须关单，不能关单将索赔关单。</li>
+                    <li>所有原材料必须符合ROHS标准</li>
+                    <li>有货带业务订单，供应商交货到货带供应商，货带再交货给{{ company_short }}。{{ company_short }}付RMB给货带供应商，货带付USD给海外供应商。因汇率波动产生的汇差在下月进货进行分摊调整。</li>
+                </ol>
+            </td>
+            <!-- 右侧4列第1行：签名标题 -->
+            <td style="width:12.5%; border: 1px solid #000; padding: 2px 3px; text-align: center; vertical-align: middle; height: 28px;">
+                <div style="font-weight: bold; margin-bottom: 1px; font-size: 9pt;">供应商（回签）</div>
+                <div style="font-size: 7pt; color: #666;">Please chop &sign</div>
+            </td>
+            <td style="width:12.5%; border: 1px solid #000; padding: 2px 3px; text-align: center; vertical-align: middle; height: 28px;">
+                <div style="font-weight: bold; margin-bottom: 1px; font-size: 9pt;">批准</div>
+                <div style="font-size: 7pt; color: #666;">Approve</div>
+            </td>
+            <td style="width:12.5%; border: 1px solid #000; padding: 2px 3px; text-align: center; vertical-align: middle; height: 28px;">
+                <div style="font-weight: bold; margin-bottom: 1px; font-size: 9pt;">审核</div>
+                <div style="font-size: 7pt; color: #666;">Verified</div>
+            </td>
+            <td style="width:12.5%; border: 1px solid #000; padding: 2px 3px; text-align: center; vertical-align: middle; height: 28px;">
+                <div style="font-weight: bold; margin-bottom: 1px; font-size: 9pt;">采购</div>
+                <div style="font-size: 7pt; color: #666;">Purchaser</div>
+            </td>
+        </tr>
+        <tr>
+            <!-- 右侧4列第2行：签名区域 -->
+            <td style="border: 1px solid #000; padding: 5px; text-align: center; vertical-align: middle; height: 150px;"></td>
+            <td style="border: 1px solid #000; padding: 5px; text-align: center; vertical-align: middle;">
+                <img src="{{ seal_image or '业务专用章.png' }}" alt="公章" style="width: 144px; height: 144px;">
+            </td>
+            <td style="border: 1px solid #000; padding: 5px; text-align: center; vertical-align: middle;"></td>
+            <td style="border: 1px solid #000; padding: 5px; text-align: center; vertical-align: middle;">
+                {{ purchaser }}
+            </td>
+        </tr>
+    </table>
+</body>
+</html>

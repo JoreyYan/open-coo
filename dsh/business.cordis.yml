@@ -1,0 +1,18 @@
+# Single-user development composition. Paths and credentials come from the host.
+- insert:
+    - id: soai-business
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: soai
+        transport: stdio
+        command: !!js process.env.SOAI_BUSINESS_PYTHON
+        args: !!js [process.env.SOAI_BUSINESS_SERVER, '--binding', process.env.SOAI_BUSINESS_BINDING]
+        failOnStartupError: true
+        env:
+          PYTHONIOENCODING: utf-8
+          COO_KEY: !!js process.env.COO_KEY
+          ERP_BASE: !!js process.env.ERP_BASE
+          SUPABASE_URL: !!js process.env.SUPABASE_URL
+          SUPABASE_SERVICE_ROLE_KEY: !!js process.env.SUPABASE_SERVICE_ROLE_KEY
+          FEISHU_APP_ID: !!js process.env.FEISHU_APP_ID
+          FEISHU_APP_SECRET: !!js process.env.FEISHU_APP_SECRET

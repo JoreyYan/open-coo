@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>采购订单</title>
+    <style>
+        @page {
+            size: A4 landscape;
+            margin: 10mm;
+        }
+
+        body {
+            font-family: "Microsoft YaHei", "SimSun", "Noto Sans CJK SC", sans-serif;
+            font-size: 10pt;
+            line-height: 1.4;
+            color: #333;
+            margin: 0;
+            padding: 0;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 8mm;
+        }
+
+        .header h1 {
+            font-size: 16pt;
+            font-weight: bold;
+            margin: 0 0 2mm 0;
+        }
+
+        .header h2 {
+            font-size: 14pt;
+            font-weight: normal;
+            margin: 0;
+        }
+
+        /* 基本信息表格 */
+        .info-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 6mm;
+        }
+
+        .info-table td {
+            border: 1px solid #333;
+            padding: 2mm;
+            font-size: 9pt;
+        }
+
+        .info-label {
+            background-color: #f5f5f5;
+            font-weight: bold;
+            width: 15%;
+            white-space: nowrap;
+        }
+
+        .info-value {
+            width: 35%;
+        }
+
+        /* 明细表格 */
+        .detail-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 6mm;
+        }
+
+        .detail-table th,
+        .detail-table td {
+            border: 1px solid #333;
+            padding: 2mm;
+            font-size: 9pt;
+        }
+
+        .detail-table th {
+            background-color: #f0f0f0;
+            font-weight: bold;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .detail-table thead {
+            display: table-header-group;
+        }
+
+        .nowrap {
+            white-space: nowrap;
+        }
+
+        .center {
+            text-align: center;
+        }
+
+        .right {
+            text-align: right;
+        }
+
+        .total-row {
+            font-weight: bold;
+            background-color: #f9f9f9;
+        }
+
+        /* 底部签名区 */
+        .footer-section {
+            width: 100%;
+            display: table;
+        }
+
+        .footer-left {
+            display: table-cell;
+            width: 70%;
+            vertical-align: top;
+            padding-right: 4mm;
+        }
+
+        .footer-right {
+            display: table-cell;
+            width: 30%;
+            vertical-align: top;
+        }
+
+        .remarks-box {
+            border: 1px solid #333;
+            padding: 3mm;
+            font-size: 8pt;
+            line-height: 1.6;
+        }
+
+        .signature-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .signature-table td {
+            border: 1px solid #333;
+            padding: 0;
+            height: 20mm;
+            text-align: center;
+            vertical-align: middle;
+            font-size: 9pt;
+        }
+
+        .page-footer {
+            position: fixed;
+            bottom: 5mm;
+            left: 10mm;
+            right: 10mm;
+            font-size: 7pt;
+            color: #666;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 抬头 -->
+    <div class="header">
+        <h1>{{ order.公司名 }}</h1>
+        <h2>{{ order.标题 }}</h2>
+    </div>
+
+    <!-- 基本信息 -->
+    <table class="info-table">
+        <tr>
+            <td class="info-label">订单号</td>
+            <td class="info-value">{{ order.订单号 }}</td>
+            <td class="info-label">采购类别</td>
+            <td class="info-value">{{ order.采购类别 }}</td>
+        </tr>
+        <tr>
+            <td class="info-label">供应商</td>
+            <td class="info-value">{{ order.供应商 }}</td>
+            <td class="info-label">供应商代码</td>
+            <td class="info-value">{{ order.供应商代码 }}</td>
+        </tr>
+        <tr>
+            <td class="info-label">联系人</td>
+            <td class="info-value">{{ order.联系人 }}</td>
+            <td class="info-label">地址或货带商</td>
+            <td class="info-value">{{ order.地址或货带商 }}</td>
+        </tr>
+        <tr>
+            <td class="info-label">供应商电话</td>
+            <td class="info-value">{{ order.供应商电话 }}</td>
+            <td class="info-label">收货联系人</td>
+            <td class="info-value">{{ order.收货联系人 }}</td>
+        </tr>
+        <tr>
+            <td class="info-label">交易币种</td>
+            <td class="info-value">{{ order.交易币种 }}</td>
+            <td class="info-label">税率</td>
+            <td class="info-value">{{ order.税率 }}%</td>
+        </tr>
+        <tr>
+            <td class="info-label">付款方式</td>
+            <td class="info-value">{{ order.付款方式 }}</td>
+            <td class="info-label">采购员/日期</td>
+            <td class="info-value">{{ order.采购员 }} / {{ order.采购日期 }}</td>
+        </tr>
+    </table>
+
+    <!-- 明细表 -->
+    <table class="detail-table">
+        <thead>
+            <tr>
+                <th style="width: 8%;">编码</th>
+                <th style="width: 15%;">描述</th>
+                <th style="width: 8%;">制造商</th>
+                <th style="width: 12%;">制造商型号</th>
+                <th style="width: 6%;">数量</th>
+                <th style="width: 4%;">单位</th>
+                <th style="width: 8%;">交货日期</th>
+                <th style="width: 7%;">单价</th>
+                <th style="width: 6%;">工单号</th>
+                <th style="width: 5%;">工程费</th>
+                <th style="width: 5%;">治具费</th>
+                <th style="width: 5%;">测试架</th>
+                <th style="width: 8%;">金额(含税)</th>
+                <th style="width: 8%;">备注</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in order.details %}
+            <tr>
+                <td>{{ item.编码 }}</td>
+                <td>{{ item.描述 }}</td>
+                <td>{{ item.制造商 }}</td>
+                <td>{{ item.制造商型号 }}</td>
+                <td class="right">{{ item.数量 }}</td>
+                <td class="center">{{ item.单位 }}</td>
+                <td class="center">{{ item.交货日期 }}</td>
+                <td class="right">{{ item.单价 }}</td>
+                <td>{{ item.工单号 }}</td>
+                <td class="right">{{ item.工程费 }}</td>
+                <td class="right">{{ item.治具费 }}</td>
+                <td class="right">{{ item.测试架 }}</td>
+                <td class="right">{{ item.金额 }}</td>
+                <td>{{ item.备注列 }}</td>
+            </tr>
+            {% endfor %}
+            <!-- 合计行 -->
+            <tr class="total-row">
+                <td colspan="12" class="right">合计</td>
+                <td class="right">{{ order.合计 }}</td>
+                <td></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <!-- 底部：备注 + 签名 -->
+    <div class="footer-section">
+        <div class="footer-left">
+            <div class="remarks-box">
+                <strong>备注：</strong><br>
+                1. 收到订单后4小时内回复交货日期，如24小时未回传，视为默认；务必准时交货，有问题及时通知采购员。<br>
+                2. 交期如有修改我司另行通知。<br>
+                3. 所有物品必须贴上物料标签，含订单号码、物料编码、数量、批次等。<br>
+                4. 工单在交货后15天内必须关单，不能关单将索赔关单。<br>
+                5. 所有原材料必须符合ROHS标准。<br>
+                6. 有货带业务订单，供应商交货到货带供应商，货带再交货给{{ company_short }}。{{ company_short }}付RMB给货带供应商，货带付USD给海外供应商。因汇率波动产生的汇差在下月进货进行分摊调整。
+                {% if order.备注 %}<br><br><strong>附加备注：</strong>{{ order.备注 }}{% endif %}
+            </div>
+        </div>
+        <div class="footer-right">
+            <table class="signature-table">
+                <tr>
+                    <td>供应商（回签）<br>Please chop & sign</td>
+                </tr>
+                <tr>
+                    <td>批准<br>Approve</td>
+                </tr>
+                <tr>
+                    <td>审核<br>Verified</td>
+                </tr>
+                <tr>
+                    <td>采购<br>Purchaser</td>
+                </tr>
+            </table>
+        </div>
+    </div>
+
+    <!-- 页脚 -->
+    <div class="page-footer">
+        本单为电子生成，未盖章亦同等效力。
+    </div>
+
+</body>
+</html>

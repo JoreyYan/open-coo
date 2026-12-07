@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  @font-face {
+    font-family: "Noto Sans SC";
+    src: url("NotoSansSC-Regular.ttf") format("truetype");
+    font-weight: normal;
+  }
+  @font-face {
+    font-family: "Noto Sans SC";
+    src: url("NotoSansSC-Regular.ttf") format("truetype");
+    font-weight: bold;
+  }
+
+  @page { size: A4; margin: 18mm 15mm 15mm 15mm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: "Noto Sans SC", "Microsoft YaHei", Arial, sans-serif;
+    font-size: 10pt;
+    color: #111;
+    line-height: 1.5;
+  }
+
+  .doc-title {
+    text-align: center;
+    font-size: 18pt;
+    font-weight: bold;
+    letter-spacing: 6px;
+    margin: 5px 0 16px 0;
+    color: #92400e;
+    padding-bottom: 8px;
+    border-bottom: 2px solid #92400e;
+  }
+  .doc-subtitle {
+    text-align: center;
+    font-size: 9pt;
+    color: #92400e;
+    margin-top: -10px;
+    margin-bottom: 14px;
+    letter-spacing: 1px;
+  }
+
+  .meta-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .block {
+    flex: 1;
+    border: 1px solid #cfd8e3;
+    border-radius: 3px;
+    padding: 6px 10px;
+  }
+  .block-title {
+    color: #92400e;
+    font-weight: bold;
+    font-size: 9pt;
+    margin-bottom: 4px;
+    letter-spacing: 1px;
+  }
+  .block .line { display: block; font-size: 9pt; line-height: 1.5; }
+
+  .batch-no {
+    font-size: 13pt;
+    font-weight: bold;
+    color: #92400e;
+    font-family: "Menlo", "Consolas", monospace;
+  }
+
+  table.items {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+    font-size: 9.5pt;
+  }
+  table.items th, table.items td {
+    border: 1px solid #aab4c4;
+    padding: 6px 8px;
+  }
+  table.items th {
+    background: #fef3c7;
+    font-weight: bold;
+    text-align: center;
+    color: #92400e;
+  }
+  table.items td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.items td.ctr { text-align: center; }
+
+  .status-grid {
+    display: flex;
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .status-card {
+    flex: 1;
+    border: 1px solid #cfd8e3;
+    padding: 8px 12px;
+    border-radius: 3px;
+    text-align: center;
+  }
+  .status-card .label { color: #555; font-size: 8.5pt; }
+  .status-card .value {
+    font-size: 14pt;
+    font-weight: bold;
+    color: #92400e;
+    font-family: "Menlo", "Consolas", monospace;
+    margin-top: 3px;
+  }
+  .status-card.remaining .value { color: #c2410c; }
+
+  .defect-block {
+    margin-top: 14px;
+    padding: 10px 12px;
+    border: 1px solid #fbbf24;
+    border-radius: 3px;
+    background: #fffbe6;
+    font-size: 9pt;
+  }
+  .defect-block .title {
+    font-weight: bold;
+    color: #a16207;
+    font-size: 10pt;
+    margin-bottom: 6px;
+  }
+
+  .sign-row {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 34px;
+    padding-top: 10px;
+    border-top: 1px dashed #aaa;
+    font-size: 9pt;
+  }
+  .sign-col {
+    flex: 1;
+    text-align: center;
+    position: relative;
+    min-height: 95px;
+  }
+  .seal-img {
+    position: absolute;
+    top: -5px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 95px;
+    height: 95px;
+    object-fit: contain;
+    opacity: 0.92;
+    mix-blend-mode: multiply;
+  }
+
+  .footer {
+    margin-top: 18px;
+    text-align: center;
+    color: #888;
+    font-size: 8pt;
+  }
+</style>
+</head>
+<body>
+
+<div class="doc-title">返 工 返 回 单</div>
+<div class="doc-subtitle">代工厂退回 · 用于后续返工出库</div>
+
+<div class="meta-row">
+  <div class="block">
+    <div class="block-title">新批次编码</div>
+    <div class="batch-no">{{ batch_code }}</div>
+    <span class="line" style="color:#555; margin-top: 4px;">入库日期：{{ receive_date }}</span>
+    {% if receiver %}<span class="line" style="color:#555;">收货人：{{ receiver }}</span>{% endif %}
+  </div>
+  <div class="block">
+    <div class="block-title">原出库单号</div>
+    <span class="line"><b>{{ order_no }}</b></span>
+    {% if source_batch_code %}<span class="line">来源批次：{{ source_batch_code }}</span>{% endif %}
+    <span class="line">代工厂：{{ from_party_name or '—' }}</span>
+  </div>
+</div>
+
+<div class="meta-row">
+  <div class="block" style="flex: 1;">
+    <div class="block-title">物料</div>
+    <span class="line"><b>{{ material.name or '—' }}</b></span>
+    <span class="line" style="font-family: monospace; color:#555;">
+      {% if material.no %}{{ material.no }}{% endif %}
+      {% if material.spec %}{% if material.no %} · {% endif %}{{ material.spec }}{% endif %}
+    </span>
+  </div>
+  <div class="block" style="flex: 1;">
+    <div class="block-title">收货主体</div>
+    <span class="line"><b>{{ purchaser or '—' }}</b></span>
+    <span class="line" style="color:#92400e; font-size: 8.5pt;">
+      （此次入库不对应采购单，为返工流转专用）
+    </span>
+  </div>
+</div>
+
+<table class="items">
+  <thead>
+    <tr>
+      <th style="width: 36%;">物料</th>
+      <th style="width: 20%;">型号规格</th>
+      <th style="width: 14%;">原出库数量</th>
+      <th style="width: 14%;">本次返回</th>
+      <th style="width: 16%;">来源批次</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>
+        {{ material.name or '—' }}
+        {% if material.no %}<br><span style="color:#666; font-size:8.5pt; font-family: monospace;">{{ material.no }}</span>{% endif %}
+      </td>
+      <td class="ctr">{{ material.spec or '—' }}</td>
+      <td class="num">{{ '{:,.0f}'.format(qty_out) if qty_out == qty_out|int else qty_out }}</td>
+      <td class="num" style="font-weight: bold; color: #92400e;">
+        {{ '{:,.0f}'.format(qty) if qty == qty|int else qty }}
+      </td>
+      <td class="ctr" style="font-family: monospace; font-size: 8.5pt;">{{ source_batch_code or '—' }}</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="status-grid">
+  <div class="status-card">
+    <div class="label">原出库数量</div>
+    <div class="value">{{ '{:,.0f}'.format(qty_out) if qty_out == qty_out|int else qty_out }}</div>
+  </div>
+  <div class="status-card">
+    <div class="label">本次返回前已返</div>
+    <div class="value">{{ '{:,.0f}'.format(qty_returned_before) if qty_returned_before == qty_returned_before|int else qty_returned_before }}</div>
+  </div>
+  <div class="status-card">
+    <div class="label">本次返回后累计</div>
+    <div class="value">{{ '{:,.0f}'.format(qty_returned_total) if qty_returned_total == qty_returned_total|int else qty_returned_total }}</div>
+  </div>
+  <div class="status-card remaining">
+    <div class="label">剩余可返</div>
+    <div class="value">{{ '{:,.0f}'.format(qty_remaining_after) if qty_remaining_after == qty_remaining_after|int else qty_remaining_after }}</div>
+  </div>
+</div>
+
+{% if defect_remark %}
+<div class="defect-block">
+  <div class="title">⚠ 不良说明</div>
+  <div>{{ defect_remark }}</div>
+</div>
+{% endif %}
+
+{% if remark %}
+<div style="margin-top: 12px; font-size: 9pt;">
+  <b>备注：</b>{{ remark }}
+</div>
+{% endif %}
+
+<div class="sign-row">
+  <div class="sign-col">代工厂签章 / 退货确认</div>
+  <div class="sign-col">
+    收货方（{{ purchaser or '—' }}）签收 / 盖章
+    {% if seal_url %}<img class="seal-img" src="{{ seal_url }}" alt="seal">{% endif %}
+  </div>
+</div>
+
+<div class="footer">返工返回单 {{ batch_code }} · 关联原单 {{ order_no }} · {{ receive_date }}</div>
+
+</body>
+</html>

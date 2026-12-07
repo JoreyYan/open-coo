@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  @font-face {
+    font-family: "Noto Sans SC";
+    src: url("NotoSansSC-Regular.ttf") format("truetype");
+    font-weight: normal;
+  }
+  @font-face {
+    font-family: "Noto Sans SC";
+    src: url("NotoSansSC-Regular.ttf") format("truetype");
+    font-weight: bold;
+  }
+
+  @page { size: A4; margin: 18mm 15mm 15mm 15mm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: "Noto Sans SC", "Microsoft YaHei", Arial, sans-serif;
+    font-size: 10pt;
+    color: #111;
+    line-height: 1.5;
+  }
+
+  .doc-title {
+    text-align: center;
+    font-size: 18pt;
+    font-weight: bold;
+    letter-spacing: 6px;
+    margin: 5px 0 16px 0;
+    color: #0b5a3b;
+    padding-bottom: 8px;
+    border-bottom: 2px solid #0b5a3b;
+  }
+
+  .meta-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .block {
+    flex: 1;
+    border: 1px solid #cfd8e3;
+    border-radius: 3px;
+    padding: 6px 10px;
+  }
+  .block-title {
+    color: #0b5a3b;
+    font-weight: bold;
+    font-size: 9pt;
+    margin-bottom: 4px;
+    letter-spacing: 1px;
+  }
+  .block .line { display: block; font-size: 9pt; line-height: 1.5; }
+
+  .batch-no {
+    font-size: 13pt;
+    font-weight: bold;
+    color: #0b5a3b;
+    font-family: "Menlo", "Consolas", monospace;
+  }
+
+  table.items {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+    font-size: 9.5pt;
+  }
+  table.items th, table.items td {
+    border: 1px solid #aab4c4;
+    padding: 6px 8px;
+  }
+  table.items th {
+    background: #e6f4ec;
+    font-weight: bold;
+    text-align: center;
+    color: #0b5a3b;
+  }
+  table.items td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.items td.ctr { text-align: center; }
+  table.items tfoot td {
+    background: #f4f8f5;
+    font-weight: bold;
+  }
+
+  .status-grid {
+    display: flex;
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .status-card {
+    flex: 1;
+    border: 1px solid #cfd8e3;
+    padding: 8px 12px;
+    border-radius: 3px;
+    text-align: center;
+  }
+  .status-card .label { color: #555; font-size: 8.5pt; }
+  .status-card .value {
+    font-size: 14pt;
+    font-weight: bold;
+    color: #0b5a3b;
+    font-family: "Menlo", "Consolas", monospace;
+    margin-top: 3px;
+  }
+  .status-card.done .value { color: #16a34a; }
+  .status-card.partial .value { color: #c2410c; }
+
+  .qc-block {
+    margin-top: 14px;
+    padding: 10px 12px;
+    border: 1px solid #fbbf24;
+    border-radius: 3px;
+    background: #fffbe6;
+  }
+  .qc-block .qc-title {
+    font-weight: bold;
+    color: #a16207;
+    font-size: 10pt;
+    margin-bottom: 6px;
+  }
+  .qc-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    font-size: 9pt;
+  }
+  .qc-item .label { color: #a16207; font-size: 8pt; }
+  .qc-item .val { color: #333; }
+
+  .sign-row {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 34px;
+    padding-top: 10px;
+    border-top: 1px dashed #aaa;
+    font-size: 9pt;
+  }
+  .sign-col {
+    flex: 1;
+    text-align: center;
+    position: relative;
+    min-height: 95px;
+  }
+  .seal-img {
+    position: absolute;
+    top: -5px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 95px;
+    height: 95px;
+    object-fit: contain;
+    opacity: 0.92;
+    mix-blend-mode: multiply;
+  }
+
+  .footer {
+    margin-top: 18px;
+    text-align: center;
+    color: #888;
+    font-size: 8pt;
+  }
+</style>
+</head>
+<body>
+
+<div class="doc-title">入 库 单</div>
+
+<div class="meta-row">
+  <div class="block">
+    <div class="block-title">库存编码</div>
+    <div class="batch-no">{{ batch_code }}</div>
+    <span class="line" style="color:#555; margin-top: 4px;">入库日期：{{ receive_date }}</span>
+    {% if receiver %}<span class="line" style="color:#555;">收货人：{{ receiver }}</span>{% endif %}
+  </div>
+  <div class="block">
+    <div class="block-title">采购订单</div>
+    <span class="line"><b>{{ order_no }}</b></span>
+    <span class="line">采购主体：{{ purchaser }}</span>
+    <span class="line">服务项目：{{ service_project or '—' }}</span>
+  </div>
+</div>
+
+<div class="meta-row">
+  <div class="block">
+    <div class="block-title">供应商</div>
+    <span class="line"><b>{{ supplier.name }}</b></span>
+    {% if supplier.contact or supplier.phone %}
+    <span class="line">
+      {% if supplier.contact %}联系人：{{ supplier.contact }}{% endif %}
+      {% if supplier.phone %}{% if supplier.contact %} · {% endif %}电话：{{ supplier.phone }}{% endif %}
+    </span>
+    {% endif %}
+  </div>
+  <div class="block">
+    <div class="block-title">物料</div>
+    <span class="line"><b>{{ material.name or '—' }}</b></span>
+    <span class="line" style="font-family: monospace; color:#555;">
+      {% if material.no %}{{ material.no }}{% endif %}
+      {% if material.spec %}{% if material.no %} · {% endif %}{{ material.spec }}{% endif %}
+    </span>
+  </div>
+</div>
+
+<table class="items">
+  <thead>
+    <tr>
+      <th style="width: 30%;">物料</th>
+      <th style="width: 18%;">型号规格</th>
+      <th style="width: 10%;">本次入库</th>
+      <th style="width: 8%;">单位</th>
+      <th style="width: 14%;">单价</th>
+      <th style="width: 20%;">金额</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>{{ material.name or '—' }}{% if material.no %}<br><span style="color:#666; font-size:8.5pt; font-family: monospace;">{{ material.no }}</span>{% endif %}</td>
+      <td class="ctr">{{ material.spec or '—' }}</td>
+      <td class="num">{{ '{:,.0f}'.format(qty) if qty == qty|int else qty }}</td>
+      <td class="ctr">{{ unit or '—' }}</td>
+      <td class="num">{{ '{:,.2f}'.format(unit_price) }} {{ currency }}</td>
+      <td class="num">{{ '{:,.2f}'.format(amount) }} {{ currency }}</td>
+    </tr>
+  </tbody>
+  <tfoot>
+    <tr>
+      <td colspan="2" class="ctr">合计</td>
+      <td class="num">{{ '{:,.0f}'.format(qty) if qty == qty|int else qty }}</td>
+      <td></td>
+      <td></td>
+      <td class="num">{{ '{:,.2f}'.format(amount) }} {{ currency }}</td>
+    </tr>
+  </tfoot>
+</table>
+
+<div class="status-grid">
+  <div class="status-card">
+    <div class="label">采购总数量</div>
+    <div class="value">{{ '{:,.0f}'.format(qty_total) if qty_total == qty_total|int else qty_total }}</div>
+  </div>
+  <div class="status-card">
+    <div class="label">本次入库前已到</div>
+    <div class="value">{{ '{:,.0f}'.format(qty_shipped_before) if qty_shipped_before == qty_shipped_before|int else qty_shipped_before }}</div>
+  </div>
+  <div class="status-card {{ 'done' if status_after == '全部到货' else 'partial' }}">
+    <div class="label">累计已到</div>
+    <div class="value">{{ '{:,.0f}'.format(qty_shipped_total) if qty_shipped_total == qty_shipped_total|int else qty_shipped_total }}</div>
+    <div style="font-size: 8pt; margin-top: 2px; color: {{ '#16a34a' if status_after == '全部到货' else '#c2410c' }};">{{ status_after }}</div>
+  </div>
+</div>
+
+{% if with_qc and qc %}
+<div class="qc-block">
+  <div class="qc-title">⚠ 来料检验</div>
+  <div class="qc-grid">
+    <div class="qc-item"><span class="label">检验数量</span><br><span class="val">{{ qc.check_qty or 0 }}</span></div>
+    <div class="qc-item"><span class="label">不良数量</span><br><span class="val" style="color:#c2410c; font-weight:bold;">{{ qc.defect_qty or 0 }}</span></div>
+    <div class="qc-item"><span class="label">处理方式</span><br><span class="val">{{ qc.action or '—' }}</span></div>
+    {% if qc.defect_types %}
+    <div class="qc-item" style="grid-column: span 3;">
+      <span class="label">不良类型：</span>
+      <span class="val">{{ qc.defect_types | join(' · ') }}</span>
+    </div>
+    {% endif %}
+    {% if qc.defect_desc %}
+    <div class="qc-item" style="grid-column: span 3;">
+      <span class="label">不良描述：</span>
+      <span class="val">{{ qc.defect_desc }}</span>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+{% if batch_remark or remark %}
+<div style="margin-top: 12px; font-size: 9pt;">
+  {% if batch_remark %}<div><b>批次备注：</b>{{ batch_remark }}</div>{% endif %}
+  {% if remark %}<div><b>备注：</b>{{ remark }}</div>{% endif %}
+</div>
+{% endif %}
+
+<div class="sign-row">
+  <div class="sign-col">供应商签章 / 发货确认</div>
+  <div class="sign-col">
+    收货方（{{ purchaser }}）签收 / 盖章
+    {% if seal_url %}<img class="seal-img" src="{{ seal_url }}" alt="seal">{% endif %}
+  </div>
+</div>
+
+<div class="footer">入库单 {{ batch_code }} · {{ receive_date }}</div>
+
+</body>
+</html>
