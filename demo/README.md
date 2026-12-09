@@ -26,9 +26,9 @@ In the demo the answers are scripted; in a real deployment the model calls ERP t
 ## 飞书里的一天 / A day in Feishu
 
 演示后端起来以后打开 <http://127.0.0.1:6001/feishu>:大飞早上给每个人私聊派活、同事回复后记进展、群里看到不良品照片开议题、收工前催办,自动播放。
-加 `?static=1` 一次看全部。消息格式照代码里真实的模板写(`coo/remind.py`、`coo/agent.py`),聊天界面是仿的。
+加 `?scene=ops` 看第二个场景:它自己盯产线、在全员群预警、自己给 ERP 提改进并公示上线。加 `?static=1` 一次看全部。消息格式照代码里真实的模板写(`coo/remind.py`、`coo/agent.py`),聊天界面是仿的。
 
-Open <http://127.0.0.1:6001/feishu> to watch a day of the AI COO in the team chat (morning dispatch, progress replies, an issue opened from a group photo, the evening follow-up).
+Open <http://127.0.0.1:6001/feishu> to watch a day of the AI COO in the team chat (morning dispatch, progress replies, an issue opened from a group photo, the evening follow-up). `?scene=ops` shows it alerting on the production line and shipping a fix to its own ERP.
 
 ## 它是怎么做的 / How it works
 

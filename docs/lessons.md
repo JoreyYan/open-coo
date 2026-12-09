@@ -1,4 +1,4 @@
-# An AI as COO: nine rules we learned in production
+# An AI as COO: ten rules we learned in production
 
 open-coo's assistant, "大飞 / David Zhang", is not a demo. Every day it works in the Feishu (Lark) chats and the ERP of a small hardware factory: it dispatches the morning's work, chases suppliers, opens quality issues, follows long-running matters and sits in meetings to take minutes.
 Each rule below is enforced in code, and most of them were forced on us by something that went wrong.
@@ -47,10 +47,12 @@ Scheduled jobs kept working the whole time, because their actor was called `soai
 Two lessons. Non-ASCII in identity headers is percent-encoded (`coo/identity._hdr`).
 More importantly, **an infrastructure failure must never pass for a business answer**. It should be obvious that *we* are broken, not that "the data is hard to find".
 
-## 5. Proactive messages are private
+## 5. Nudges are private, alarms are public
 
-If someone asks in a group, it answers in the group. But everything it does on its own (dispatching, chasing, patrol alerts, delayed results) goes to a private DM.
-The restriction is enforced in the tool layer, the business functions and the final transport, including old configs and messages that were already queued for a group.
+If someone asks in a group, it answers in the group. Its own routine work (dispatching, chasing, reminders, delayed results) goes to a private DM.
+That restriction is enforced in the tool layer, the business functions and the final transport, including old configs and messages that were already queued for a group.
+
+The exceptions are deliberate: a production alert and an ERP upgrade notice go to the company group, because they need many eyes and a chance to object. They state the facts and the next step, once.
 
 An AI that calls people out by name in a group chat gets muted very quickly.
 
@@ -87,6 +89,16 @@ Before open-sourcing we put every route behind one gate: anything not on the pub
 The open-source default is enforce mode. Every table has row-level security; views run with the caller's permissions.
 
 Whatever an AI can call, a person can call too. Design any opening you make for the AI as if you were making it for the whole internet.
+
+## 10. Let it change its own code, inside a fence
+
+When an alert shows that the ERP has a blind spot, the assistant can write the fix itself (`dsh/erp_evolver.py`): it edits a copy in an isolated sandbox, the change must pass hard gates, it opens a pull request and posts it in the company group. After five quiet minutes it merges, waits for the deploy, probes the live ERP, and reverts on its own if the probe fails. Any colleague can reply "pause", "cancel" or ask for a change.
+
+The gates are code, not instructions: editable paths are whitelisted; authentication, roles, identity, the upgrade code itself and the runtime cannot be touched; destructive SQL and accounting-system write calls are rejected; secret files are skipped; Python and JavaScript must compile. And it only runs when the company has switched autonomy on.
+
+Between 5 and 9 December 2026 it merged five such changes, all new quality-patrol checks. One of them taught the patrol to tell measurement glitches from bad product after a day of test failures with negative and open-circuit readings. On the line, the cause turned out to be a faulty test fixture.
+
+The fence matters more than the cleverness. Small, reversible, visible changes are what make it acceptable for an AI to touch production at all.
 
 ---
 

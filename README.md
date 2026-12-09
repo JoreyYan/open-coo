@@ -40,6 +40,30 @@ The AI COO, "大飞 / David Zhang", lives in the team's Feishu (Lark) chats. A n
 
 The message formats come from the real templates in [`coo/remind.py`](coo/remind.py) and [`coo/agent.py`](coo/agent.py). The picture is a mock-up with made-up data; run `node demo/server.mjs` and open <http://127.0.0.1:6001/feishu> to watch it play.
 
+## It watches the line, and fixes its own ERP
+
+<p align="center">
+  <img src=".github/assets/feishu-ops.gif" alt="A production alert in the company group, then the AI proposes an ERP change, posts it for 5 minutes, merges it, health-checks it and re-alerts with the new rule" width="900">
+</p>
+
+A stream scanner (`dsh/ops_stream.py`) watches test stations, burn-in, partial discharge, inbound inspection and stock movements for things that should not happen. When something new shows up, the AI COO checks the raw records, then alerts the owner with serial numbers and peak values.
+
+If the alert shows the ERP itself has a blind spot, **it writes the fix**: it edits the code in an isolated sandbox, passes the safety gates, opens a pull request, and posts it in the company group. Five quiet minutes later it merges, waits for the deploy, health-checks it, and rolls back on its own if the check fails. Any colleague can reply to the notice with "pause", "cancel" or a change request to stop it.
+
+This is not hypothetical. Between 5 and 9 December 2026 it merged five changes to its own ERP, all new checks for the quality patrol. In one of them (the right-hand panel above shows its real diff) it noticed that most of a day's test failures had negative or open-circuit readings, flagged them as a probable test-fixture problem instead of bad product, and shipped the rule. The quality engineer went to the line and confirmed: the test fixture was faulty.
+
+The fence it works inside, in `dsh/erp_evolver.py`:
+
+- only `backend/`, `frontend/`, `docs/`, `coo/` and `dsh/skills/` can be edited;
+- authentication, roles, identity, its own upgrade code and its runtime are off limits;
+- no `DROP`, `TRUNCATE`, unscoped `DELETE`, or ERP write calls to the accounting system;
+- no secret files; Python and JavaScript must compile;
+- it only runs when the company has switched its autonomy on.
+
+It can also register small "live watchers" of its own: read-only probes that cannot open network connections, spawn processes or read environment variables.
+
+To watch this scene play with made-up data: `node demo/server.mjs`, then open <http://127.0.0.1:6001/feishu?scene=ops>.
+
 It does not make up numbers. **Facts come from the ERP, judgement comes from the model.** When it wants to change something in the ERP it prepares the write, a human confirms, and it reads back a receipt.
 
 ## Try it in two minutes
@@ -103,7 +127,7 @@ Rules it follows, each one written into the code (the stories behind them are in
 1. **Facts belong to the ERP.** The model never queries business tables or computes metrics itself. It calls ERP endpoints that answer with deterministic rules.
 2. **Writes are prepare → execute → receipt.** One operation ID takes effect once. If the network fails, it reads the receipt instead of retrying.
 3. **"Done" needs evidence.** A completion claim must quote the source report word for word, and code checks the quote exists. An empty list or a network error never counts as done.
-4. **Proactive messages are private.** It answers where it is asked; reminders, chasing and patrol results go to DMs, never broadcast to a group.
+4. **Nudges are private, alarms are public.** It answers where it is asked. Dispatching, chasing and reminders go to DMs; nobody is called out in a group. Only production alerts and ERP upgrade notices go to the company group, because they need many eyes.
 5. **Identity comes from the entry point.** The model cannot choose who it is acting for or where the reply goes. Scheduled jobs run as a system identity that cannot see money.
 6. **Work survives restarts.** Messages are committed before they are acknowledged; jobs hold leases; side effects have receipts so nothing is sent twice.
 

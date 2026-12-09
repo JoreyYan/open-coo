@@ -2,31 +2,41 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>大飞在飞书里的一天 · open-coo 演示</title>
+<title>大飞在飞书里 · open-coo 演示</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--
-  演示页:大飞在团队聊天里一天干的活。界面是仿的聊天窗口,数据是虚构公司"示例磁电"的。
-  消息格式照着代码里真实的模板写:早上私聊 coo/remind.py render_person,
-  收工前催办 render_evening,"采纳 T-编号"、汇报进展见 coo/agent.py 和 dsh/skills/coo-task-management。
+  演示页:大飞在团队聊天里干的活。界面是仿的聊天窗口,数据是虚构公司"示例磁电"的。两个场景:
+    ?scene=day  一天的派活:早上私聊派工(coo/remind.py render_person)、回复记进展、"采纳 T-编号"
+                (coo/agent.py)、群里看图开议题、收工前催办(render_evening)
+    ?scene=ops  盯产线、自己改 ERP:实时数据流发现异常(dsh/ops_stream.py)→ 主群预警
+                (dsh/runtime/ops-stream.mjs)→ 沙盒改 ERP、开 PR、主群公示 5 分钟、自动合并、探活
+                (dsh/erp_evolver.py,消息格式照 _format_upgrade_post 等)→ 新规则再预警 → 常驻探针
   打开:node demo/server.mjs 之后访问 http://127.0.0.1:6001/feishu
-  ?static=1 一次显示全部;window.__show(n) 显示到第 n 步(截图用)。
+  ?static=1 一次显示全部;?manual=1 不自动播放;window.__show(n, typing) 显示到第 n 步(截图用)。
 -->
 <style>
-  :root { --bg:#eef1f6; --line:#e3e7ee; --ink:#1f2329; --sub:#8f959e; --blue:#3370ff; --card:#fff; }
+  :root { --bg:#eef1f6; --line:#e3e7ee; --ink:#1f2329; --sub:#8f959e; --blue:#3370ff; }
   * { box-sizing: border-box; }
   body { margin:0; font: 14px/1.55 "PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif; color:var(--ink); background:var(--bg); }
   header { display:flex; align-items:center; gap:16px; padding:14px 28px; background:#fff; border-bottom:1px solid var(--line); }
   header h1 { font-size:20px; margin:0; font-weight:700; }
   header .sub { color:var(--sub); font-size:13px; }
+  .tabs { display:flex; gap:6px; margin-left:18px; }
+  .tabs a { text-decoration:none; color:#4e5969; font-size:13px; padding:5px 12px; border-radius:999px; border:1px solid var(--line); background:#fff; }
+  .tabs a.on { background:#1f2329; color:#fff; border-color:#1f2329; }
   .clock { margin-left:auto; display:flex; align-items:center; gap:10px; }
   .clock .t { font: 700 22px/1 ui-monospace,"Cascadia Mono",Consolas,monospace; color:var(--blue); }
   .clock .what { background:#e8efff; color:#2a5ad7; padding:4px 10px; border-radius:999px; font-size:13px; font-weight:600; }
-  main { display:grid; grid-template-columns: repeat(3, 1fr); gap:18px; padding:18px 28px 10px; height: calc(100vh - 96px); }
+  main { display:grid; gap:18px; padding:18px 28px 10px; height: calc(100vh - 96px); }
   .win { background:#fff; border:1px solid var(--line); border-radius:14px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 1px 2px rgba(0,0,0,.04); }
   .win.focus { border-color:#9db7ff; box-shadow:0 0 0 3px #e3ebff; }
+  .win.log { background:#0f172a; border-color:#1e293b; color:#e2e8f0; }
+  .win.log.focus { border-color:#60a5fa; box-shadow:0 0 0 3px rgba(96,165,250,.25); }
   .whead { display:flex; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line); }
+  .win.log .whead { border-color:#1e293b; }
   .whead .name { font-weight:700; }
   .whead .meta { color:var(--sub); font-size:12px; }
+  .win.log .whead .meta { color:#94a3b8; }
   .tag { font-size:11px; padding:1px 6px; border-radius:4px; background:#e8efff; color:#2a5ad7; margin-left:4px; font-weight:500; }
   .tag.grp { background:#e9f7ef; color:#1f8a4c; }
   .msgs { flex:1; overflow-y:auto; padding:12px 14px 18px; scroll-behavior:smooth; }
@@ -37,12 +47,14 @@
   .av.bot { background:linear-gradient(135deg,#3370ff,#7a5cff); }
   .who { font-size:12px; color:var(--sub); margin-bottom:3px; }
   .row.me .who { text-align:right; }
-  .bubble { background:#f2f3f5; border-radius:10px; padding:8px 11px; max-width:330px; white-space:pre-wrap; word-break:break-word; }
+  .bubble { background:#f2f3f5; border-radius:10px; padding:8px 11px; max-width:520px; white-space:pre-wrap; word-break:break-word; }
   .row.me .bubble { background:#d6e4ff; }
-  .card { background:var(--card); border:1px solid #dfe3ea; border-radius:10px; max-width:350px; overflow:hidden; }
+  .card { background:#fff; border:1px solid #dfe3ea; border-radius:10px; max-width:560px; overflow:hidden; }
   .card .ch { background:linear-gradient(90deg,#3370ff,#5b8cff); color:#fff; padding:7px 11px; font-weight:600; font-size:13px; }
   .card .ch.warm { background:linear-gradient(90deg,#f5822a,#f7a24b); }
+  .card .ch.red { background:linear-gradient(90deg,#e5484d,#f26b6f); }
   .card .ch.green { background:linear-gradient(90deg,#1f9d55,#34b16b); }
+  .card .ch.violet { background:linear-gradient(90deg,#6e56cf,#8e7bea); }
   .card .cb { padding:8px 11px; white-space:pre-wrap; font-size:13px; }
   .sec { font-weight:700; margin-top:4px; }
   .hint { color:#646a73; font-size:12px; margin-top:6px; }
@@ -52,8 +64,21 @@
   .ok { color:#1f9d55; font-weight:700; }
   .typing { color:var(--sub); font-size:12px; padding:6px 10px; background:#f2f3f5; border-radius:10px; display:inline-block; }
   .stamp { text-align:center; color:var(--sub); font-size:12px; margin:14px 0 4px; }
+  .quote { border-left:3px solid #c9cdd4; padding-left:8px; color:#646a73; font-size:12px; margin-bottom:6px; }
+  code, .mono { font-family: ui-monospace,"Cascadia Mono",Consolas,monospace; font-size:12px; }
+  .bubble code, .card code { background:#eef0f3; padding:0 4px; border-radius:4px; }
+  /* 后台日志 */
+  .log { display:flex; gap:10px; margin:10px 0; align-items:flex-start; }
+  .log .lt { font:12px ui-monospace,Consolas,monospace; color:#64748b; flex:none; width:40px; padding-top:2px; }
+  .log .li { flex:none; width:22px; text-align:center; }
+  .log .lx { flex:1; white-space:pre-wrap; font-size:13px; color:#e2e8f0; }
+  .log .lx b { color:#fff; }
+  .log .lx .dim { color:#94a3b8; }
+  .diff { margin-top:6px; background:#020617; border:1px solid #1e293b; border-radius:8px; padding:8px 10px; font:12px/1.5 ui-monospace,Consolas,monospace; white-space:pre-wrap; color:#86efac; }
+  .diff .f { color:#93c5fd; }
+  .gates { margin-top:6px; display:grid; grid-template-columns:1fr 1fr; gap:3px 12px; font-size:12px; }
+  .gates span::before { content:"✓ "; color:#4ade80; font-weight:700; }
   footer { padding:0 28px; color:var(--sub); font-size:12px; }
-  .hide { display:none; }
   body.static main { height:auto; align-items:start; }
   body.static .msgs { overflow:visible; }
 </style>
@@ -61,26 +86,17 @@
 <body>
 <header>
   <div>
-    <h1>大飞在飞书里的一天</h1>
-    <div class="sub">示例磁电 · 2026-12-09 周三 · 示意图：聊天界面为仿制，数据为虚构</div>
+    <h1 id="title"></h1>
+    <div class="sub" id="sub"></div>
   </div>
-  <div class="clock"><span class="t" id="clock">08:30</span><span class="what" id="what">早上派工</span></div>
+  <nav class="tabs">
+    <a href="?scene=day" id="tab-day">一天的派活</a>
+    <a href="?scene=ops" id="tab-ops">盯产线 · 自己改 ERP</a>
+  </nav>
+  <div class="clock"><span class="t" id="clock"></span><span class="what" id="what"></span></div>
 </header>
-<main>
-  <section class="win" id="w-wang">
-    <div class="whead"><div class="av bot">飞</div><div><div class="name">大飞 <span class="tag">机器人</span></div><div class="meta">王工（采购）的私聊</div></div></div>
-    <div class="msgs" id="m-wang"></div>
-  </section>
-  <section class="win" id="w-grp">
-    <div class="whead"><div class="av" style="background:#1f9d55">品</div><div><div class="name">品质 · 东湖代工厂对接 <span class="tag grp">群</span></div><div class="meta">8 人 · 李工、钱师傅、大飞……</div></div></div>
-    <div class="msgs" id="m-grp"></div>
-  </section>
-  <section class="win" id="w-li">
-    <div class="whead"><div class="av bot">飞</div><div><div class="name">大飞 <span class="tag">机器人</span></div><div class="meta">李工（品质）的私聊</div></div></div>
-    <div class="msgs" id="m-li"></div>
-  </section>
-</main>
-<footer>消息格式取自代码里的真实模板（coo/remind.py、coo/agent.py）。主动派工、催办只发私聊；群里有人问才在群里答。</footer>
+<main id="main"></main>
+<footer id="foot"></footer>
 
 <script>
 const AV = {
@@ -88,72 +104,181 @@ const AV = {
   wang: '<div class="av" style="background:#e8833a">王</div>',
   li: '<div class="av" style="background:#9b59b6">李</div>',
   qian: '<div class="av" style="background:#16a085">钱</div>',
+  zhao: '<div class="av" style="background:#2c3e50">赵</div>',
 }
+const NAMES = { bot: '大飞', wang: '王工', li: '李工', qian: '钱师傅（东湖代工厂）', zhao: '赵总' }
 const card = (title, body, tone = '') =>
   `<div class="card"><div class="ch ${tone}">${title}</div><div class="cb">${body}</div></div>`
 const bubble = (t) => `<div class="bubble">${t}</div>`
+const photo = () => {
+  let coil = ''
+  for (let x = 76; x < 160; x += 8) coil += `<line x1="${x}" y1="42" x2="${x}" y2="98"/>`
+  return '<div class="img"><svg width="230" height="140" viewBox="0 0 230 140" xmlns="http://www.w3.org/2000/svg">' +
+    '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9dde3"/><stop offset="1" stop-color="#aeb6c1"/></linearGradient></defs>' +
+    '<rect width="230" height="140" fill="url(#g)"/><rect x="55" y="30" width="120" height="80" rx="4" fill="#4a4f57"/>' +
+    '<rect x="70" y="42" width="90" height="56" rx="3" fill="#b8742f"/>' +
+    `<g stroke="#8a5320" stroke-width="3">${coil}</g>` +
+    '<ellipse cx="128" cy="66" rx="15" ry="11" fill="#1c1410" opacity=".9"/><ellipse cx="128" cy="66" rx="24" ry="18" fill="#2b1d12" opacity=".35"/>' +
+    '<circle cx="128" cy="66" r="27" fill="none" stroke="#ff4d4f" stroke-width="2.5" stroke-dasharray="5 4"/>' +
+    '<text x="8" y="132" font-size="11" fill="#fff" font-family="sans-serif">IMG_2031.jpg</text></svg></div>'
+}
 
-// 一天的时间线。每一步:时间、说明、往哪个窗口加什么。bot 消息前先显示"正在输入"。
-const STEPS = [
-  { t: '08:30', what: '早上派工 · 一人一条私聊', to: 'wang', who: 'bot', stamp: '08:30',
-    html: card('【大飞 · 12-09 你名下的事】王工',
+const SCENES = {
+  // ---------------- 场景一:一天的派活 ----------------
+  day: {
+    title: '大飞在飞书里的一天',
+    sub: '示例磁电 · 2026-12-09 周三 · 示意图：聊天界面为仿制，数据为虚构',
+    staticLabel: ['08:30 → 17:30', '一天'],
+    foot: '消息格式取自代码里的真实模板（coo/remind.py、coo/agent.py）。主动派工、催办只发私聊；群里有人问才在群里答。',
+    cols: '1fr 1fr 1fr',
+    windows: [
+      { id: 'wang', av: 'bot', name: '大飞', tag: '机器人', meta: '王工（采购）的私聊', me: 'wang' },
+      { id: 'grp', av: '<div class="av" style="background:#1f9d55">品</div>', name: '品质 · 东湖代工厂对接', tag: '群', meta: '8 人 · 李工、钱师傅、大飞……' },
+      { id: 'li', av: 'bot', name: '大飞', tag: '机器人', meta: '李工（品质）的私聊', me: 'li' },
+    ],
+    steps: [
+      { t: '08:30', what: '早上派工 · 一人一条私聊', to: 'wang', who: 'bot', stamp: '08:30',
+        html: card('【大飞 · 12-09 你名下的事】王工',
 `<div class="sec">▎登记在你名下的（3 件）</div>  1. 🔴 PO-2612-014 立丰线材 利兹线 2.5mm²：原定 12/15，对方群里说推到 12/22，影响 DM-T2201 12/26 那波
   2. 🔴 PO-2612-009 恒拓磁材 PQ65 1,200 套：下单 6 天还没回交期
   3. 🟡 PO-2612-020 永泰绝缘 绝缘纸：3 天没确认订单
 <div class="sec">▎等你一句话 · AI 建议（1 件）</div>  1. · T-20261209-2 PQ65 只有恒拓一家承认，建议找二供
 <div class="hint">回复「采纳 T-编号」我写进 ERP，回复「作废 T-编号」丢掉。</div>`) },
-  { t: '08:30', what: '早上派工 · 一人一条私聊', to: 'li', who: 'bot', stamp: '08:30',
-    html: card('【大飞 · 12-09 你名下的事】李工',
+      { t: '08:30', what: '早上派工 · 一人一条私聊', to: 'li', who: 'bot', stamp: '08:30',
+        html: card('【大飞 · 12-09 你名下的事】李工',
 `<div class="sec">▎登记在你名下的（2 件）</div>  1. 🔴 QI-2612-004 恒拓 HT-2611-07 磁芯致 DM-T2201 耐压击穿：剩余 600 套待隔离，等恒拓烧结记录
   2. 🟡 QI-2612-011 26AL01070 拉载温度突变：NTC 引线待复查
 <div class="sec">▎本部门今天要盯的（1 件）</div>  1. · 立丰利兹线到货后 IQC 加测绝缘层（上批 1 卷破损）`) },
-  { t: '09:12', what: '同事回复，记进展', to: 'wang', who: 'wang', stamp: '09:12',
-    html: bubble('立丰回了，12/18 先发 1500 米，剩下的 12/22 到') },
-  { t: '09:12', what: '同事回复，记进展', to: 'wang', who: 'bot',
-    html: bubble('<span class="ok">记下了</span>。PO-2612-014：12/18 先到 1,500 米，余量 12/22。\n按这个算 12/26 那波料够了，12/31 那波还卡在 PQ65。\n进展已写进事项 T-20261128-1，引的是你的原话；ERP 里的交期等立丰书面确认再改。') },
-  { t: '09:13', what: '一句话采纳 AI 的建议', to: 'wang', who: 'wang',
-    html: bubble('采纳 T-20261209-2') },
-  { t: '09:13', what: '一句话采纳 AI 的建议', to: 'wang', who: 'bot',
-    html: card('已转为正式任务', 'T-20261209-2 PQ65 找二供\n负责人：王工　截止：12/16\n已登记到 ERP，回执 W-8F21', 'green') },
-  { t: '10:38', what: '群里发现问题', to: 'grp', who: 'qian', stamp: '10:38',
-    html: '<div class="img"><svg width="230" height="140" viewBox="0 0 230 140" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9dde3"/><stop offset="1" stop-color="#aeb6c1"/></linearGradient></defs><rect width="230" height="140" fill="url(#g)"/><rect x="55" y="30" width="120" height="80" rx="4" fill="#4a4f57"/><rect x="70" y="42" width="90" height="56" rx="3" fill="#b8742f"/><g stroke="#8a5320" stroke-width="3"><line x1="76" y1="42" x2="76" y2="98"/><line x1="84" y1="42" x2="84" y2="98"/><line x1="92" y1="42" x2="92" y2="98"/><line x1="100" y1="42" x2="100" y2="98"/><line x1="108" y1="42" x2="108" y2="98"/><line x1="116" y1="42" x2="116" y2="98"/><line x1="124" y1="42" x2="124" y2="98"/><line x1="132" y1="42" x2="132" y2="98"/><line x1="140" y1="42" x2="140" y2="98"/><line x1="148" y1="42" x2="148" y2="98"/><line x1="156" y1="42" x2="156" y2="98"/></g><ellipse cx="128" cy="66" rx="15" ry="11" fill="#1c1410" opacity=".9"/><ellipse cx="128" cy="66" rx="24" ry="18" fill="#2b1d12" opacity=".35"/><circle cx="128" cy="66" r="27" fill="none" stroke="#ff4d4f" stroke-width="2.5" stroke-dasharray="5 4"/><text x="8" y="132" font-size="11" fill="#fff" font-family="sans-serif">IMG_2031.jpg</text></svg></div>' },
-  { t: '10:38', what: '群里发现问题', to: 'grp', who: 'qian',
-    html: bubble('2 号耐压工位上午又击穿 2 台，都是 HT-2611-07 那批磁芯') },
-  { t: '10:39', what: '群里 @ 它，就在群里答', to: 'grp', who: 'li',
-    html: bubble('<span class="at">@大飞</span> 开个议题') },
-  { t: '10:40', what: '群里 @ 它，就在群里答', to: 'grp', who: 'bot',
-    html: card('已开品质议题 QI-2612-015',
+      { t: '09:12', what: '同事回复，记进展', to: 'wang', who: 'wang', stamp: '09:12',
+        html: bubble('立丰回了，12/18 先发 1500 米，剩下的 12/22 到') },
+      { t: '09:12', what: '同事回复，记进展', to: 'wang', who: 'bot',
+        html: bubble('<span class="ok">记下了</span>。PO-2612-014：12/18 先到 1,500 米，余量 12/22。\n按这个算 12/26 那波料够了，12/31 那波还卡在 PQ65。\n进展已写进事项 T-20261128-1，引的是你的原话；ERP 里的交期等立丰书面确认再改。') },
+      { t: '09:13', what: '一句话采纳 AI 的建议', to: 'wang', who: 'wang',
+        html: bubble('采纳 T-20261209-2') },
+      { t: '09:13', what: '一句话采纳 AI 的建议', to: 'wang', who: 'bot',
+        html: card('已转为正式任务', 'T-20261209-2 PQ65 找二供\n负责人：王工　截止：12/16\n已登记到 ERP，回执 W-8F21', 'green') },
+      { t: '10:38', what: '群里发现问题', to: 'grp', who: 'qian', stamp: '10:38', html: photo() },
+      { t: '10:38', what: '群里发现问题', to: 'grp', who: 'qian',
+        html: bubble('2 号耐压工位上午又击穿 2 台，都是 HT-2611-07 那批磁芯') },
+      { t: '10:39', what: '群里 @ 它，就在群里答', to: 'grp', who: 'li',
+        html: bubble('<span class="at">@大飞</span> 开个议题') },
+      { t: '10:40', what: '群里 @ 它，就在群里答', to: 'grp', who: 'bot',
+        html: card('已开品质议题 QI-2612-015',
 `DM-T2201 耐压击穿 2 台（磁芯批次 HT-2611-07）
 · 照片和钱师傅的原话已挂为证据
 · 负责人：李工
 · 已关联 QI-2612-004：同一批磁芯，本周第 3 次`, 'warm') },
-  { t: '10:40', what: '负责人单独私聊', to: 'li', who: 'bot', stamp: '10:40',
-    html: bubble('品质群里刚开了 QI-2612-015，负责人是你：东湖 2 号耐压又击穿 2 台，还是 HT-2611-07 那批磁芯。\n我把它和 QI-2612-004 关联了。这批剩下的磁芯建议今天先停用，要我通知东湖吗？') },
-  { t: '10:52', what: '人拍板，它去办', to: 'li', who: 'li',
-    html: bubble('通知吧，先停用') },
-  { t: '10:52', what: '人拍板，它去办', to: 'li', who: 'bot',
-    html: bubble('<span class="ok">已私聊东湖代工厂钱师傅</span>：HT-2611-07 批磁芯即日停用，等通知再用。\n消息已送达，发送回执记在 QI-2612-015 下。') },
-  { t: '17:30', what: '收工前催办 · 只提今天该有下文的', to: 'wang', who: 'bot', stamp: '17:30',
-    html: card('【大飞 · 12-09 收工前】',
+      { t: '10:40', what: '负责人单独私聊', to: 'li', who: 'bot', stamp: '10:40',
+        html: bubble('品质群里刚开了 QI-2612-015，负责人是你：东湖 2 号耐压又击穿 2 台，还是 HT-2611-07 那批磁芯。\n我把它和 QI-2612-004 关联了。这批剩下的磁芯建议今天先停用，要我通知东湖吗？') },
+      { t: '10:52', what: '人拍板，它去办', to: 'li', who: 'li', html: bubble('通知吧，先停用') },
+      { t: '10:52', what: '人拍板，它去办', to: 'li', who: 'bot',
+        html: bubble('<span class="ok">已私聊东湖代工厂钱师傅</span>：HT-2611-07 批磁芯即日停用，等通知再用。\n消息已送达，发送回执记在 QI-2612-015 下。') },
+      { t: '17:30', what: '收工前催办 · 只提今天该有下文的', to: 'wang', who: 'bot', stamp: '17:30',
+        html: card('【大飞 · 12-09 收工前】',
 `以下事项请同步进展；未完成也可以汇报当前情况，无需修改日期。
   🔴 PO-2612-009 恒拓磁材 PQ65 1,200 套：下单 6 天还没回交期`) },
-]
+    ],
+  },
 
-const NAMES = { bot: '大飞', wang: '王工', li: '李工', qian: '钱师傅（东湖代工厂）' }
-const ME = { wang: 'wang', li: 'li' }   // 私聊窗口里,"我"是窗口主人
+  // ---------------- 场景二:盯产线、自己改 ERP ----------------
+  ops: {
+    title: '它自己盯产线，自己改 ERP',
+    sub: '示例磁电 · 2026-12-09 下午 · 示意图：聊天界面为仿制，数据为虚构；右侧代码是它真实提交过的改动',
+    staticLabel: ['14:05 → 14:33', '发现 → 预警 → 改 ERP → 再预警 → 现场确认'],
+    foot: '流程照代码：实时数据流 dsh/ops_stream.py → 预警 dsh/runtime/ops-stream.mjs → 自主改 ERP dsh/erp_evolver.py（沙盒、门禁、主群公示、自动合并、探活、失败回滚）。',
+    cols: '1.3fr 1fr',
+    windows: [
+      { id: 'main', av: '<div class="av" style="background:#0f766e">示</div>', name: '示例磁电 · 全员群', tag: '群', meta: '36 人 · 主动预警和 ERP 升级公示都发在这里' },
+      { id: 'back', log: true, name: '大飞后台', meta: '同一时间，它在做什么' },
+    ],
+    steps: [
+      { t: '14:05', what: '实时数据流发现异常', to: 'back',
+        log: ['🔎', '<b>实时数据流</b>：东湖 FQC 工位 DM-T2201 今天 32 台测了 8 台不合格（25%），6 台反复重测 ≥3 次\n<span class="dim">ops_stream.scan → 新指纹，没报过 → 交给大飞</span>'] },
+      { t: '14:06', what: '二次核实', to: 'back',
+        log: ['🧪', '<b>二次核实</b>：读 41 条原始测试记录\nDcr_7-8（NTC）出现 4075 / 5723 kΩ 和负值，正常约 98 kΩ\nDcr_2-3 出现 1400~2700 mΩ，正常约 11 mΩ\n<span class="dim">多数台次重测后转 PASS → 测量接触和实物不良混在一起</span>'] },
+      { t: '14:07', what: '主群预警，@ 到负责人', to: 'main', who: 'bot', stamp: '14:07',
+        html: card('【产线预警 · 东湖 FQC 重测风暴】',
+`<span class="at">@李工</span> DM-T2201（22kW）今天下午 FQC：已测 32 台中 8 台不合格（25%），6 台反复重测 ≥3 次。
+实测异常（序列号 26AL 开头）峰值：
+· Dcr_7-8（NTC 热敏电阻）飙到 4075 / 5723 kΩ，个别出现负值，正常约 98 kΩ —— 疑似 NTC 开路或虚焊复发，对应 QI-2612-011
+· Dcr_2-3（线圈直流电阻）飙到 1400~2700 mΩ，正常约 11 mΩ —— 疑似探针 / 夹具接触不良
+多数台次重测后转 PASS，「测试接触」和「实物不良」混在一起，要先分开定性。请品质核实：① 这批实物 NTC 焊点；② FQC 夹具 / 探针接触；③ 是否和 QI-2612-011 同一根因。`, 'red') },
+      { t: '14:09', what: '巡航有盲区 → 自己补', to: 'back',
+        log: ['🛠️', '<b>发现盲区</b>：品质巡航只会报"不合格率高"，分不出测量异常，会被当成实物不良\n在隔离沙盒里改 <code>backend/quality_patrol_api.py</code>（+21 行，只加一条提醒）', `<div class="diff"><span class="f">backend/quality_patrol_api.py</span>
++ if fv &lt; 0 or ('Dcr' in str(k) and '7-8' in str(k) and fv &gt; 500):
++     meas_anom += 1
++ ...
++ if meas_anom:
++     F('warn', f"{label}:{meas_anom} 条 FAIL 含负值/NTC开路等测量异常值,
++       疑似探针/夹具接触不良,建议复测并排查夹具,勿直接判废", label)</div>`] },
+      { t: '14:10', what: '安全门禁全部通过', to: 'back',
+        log: ['🛡️', '<b>沙盒门禁</b>', `<div class="gates"><span>只改允许的目录</span><span>不碰鉴权、权限、身份</span><span>不碰它自己和运行时</span><span>没有删表、删列、清数据</span><span>不碰密钥文件</span><span>语法编译通过</span></div><div class="dim" style="margin-top:6px">→ 推分支，开 PR #31「[COO自主改进] 数据巡航识别测量异常型FAIL并提示夹具接触排查」</div>`] },
+      { t: '14:10', what: '主群公示 5 分钟', to: 'main', who: 'bot', stamp: '14:10',
+        html: card('【ERP 自主改进待升级 · #31】',
+`- <b>升级单号</b>：<code>UPG-20261209-3A7F2C</code>
+- <b>改进内容</b>：数据巡航识别测量异常型 FAIL 并提示夹具接触排查
+- <b>触发原因</b>：东湖 FQC 今天的 FAIL 多数是负值 / NTC 开路类测量值，现有巡航只报"不合格率高"，会被误判成实物不良
+- <b>变更文件</b>：<code>backend/quality_patrol_api.py</code>
+- <b>隔离与影响评估</b>：只新增一条提醒级检查，不改判定、不写数据（已通过沙盒安全门禁与语法自检）
+
+⏱️ <b>公示 5 分钟无异议将自动合并上线</b>（上线后自动做线上健康探活，异常自动回滚）。
+💬 立即上线请引用回复「同意升级」；暂停 / 取消 / 修改，请在 5 分钟内引用本条回复。`, 'violet') },
+      { t: '14:15', what: '没人反对 → 自动合并上线', to: 'main', who: 'bot', stamp: '14:15',
+        html: bubble('<div class="quote">回复 大飞：【ERP 自主改进待升级 · #31】…</div>⏱️ 主群公示满 5 分钟无异议，已自动合并 PR #31（<code>7c41e9a2</code>）触发正式环境升级；约 2 分钟后自动探活汇报。') },
+      { t: '14:17', what: '上线后探活', to: 'back',
+        log: ['🩺', '<b>线上健康探活</b>：等新版本上线后请求 ERP 接口目录，正常返回\n<span class="dim">探活不过的话：自动在 main 上提一个回滚提交，并在主群说明</span>'] },
+      { t: '14:17', what: '上线后探活', to: 'main', who: 'bot',
+        html: bubble('<div class="quote">回复 大飞：【ERP 自主改进待升级 · #31】…</div>✅ <b>ERP 升级已生效并通过线上健康探活</b>（单号 <code>UPG-20261209-3A7F2C</code>，PR #31）。') },
+      { t: '14:19', what: '新规则第一次运行', to: 'back',
+        log: ['📈', '<b>新规则第一次跑</b>：41 台里 19 台至少 FAIL 一次，其中带测量异常值的标为"疑似夹具接触，勿直接判废"'] },
+      { t: '14:20', what: '用新规则再报一次', to: 'main', who: 'bot', stamp: '14:20',
+        html: card('【FQC 重测异常预警】',
+`<span class="at">@李工</span> DM-T2201 今天 FQC 41 台里 19 台至少 FAIL 一次、12 台重测 ≥3 次，最严重 26AL01088 测了 12 次（9 次 FAIL 才 PASS）。FAIL→PASS 反复跳变，按刚上线的巡航规则判为测量异常：疑似夹具 / 探针接触。
+请品质和东湖现场立即核查这批 FAIL 机台是否已放行。`, 'red') },
+      { t: '14:32', what: '现场确认：是夹具', to: 'main', who: 'li', stamp: '14:32',
+        html: bubble('测试治具异常，正在处理，处理好后复测') },
+      { t: '14:33', what: '记进议题，挂上常驻探针', to: 'main', who: 'bot',
+        html: bubble('收到。已记进 QI-2612-016「东湖 FQC 夹具接触不良」，负责人李工，引的是你的原话。\n我挂了一个常驻探针，每 10 分钟看一次这台夹具修好后的复测 FAIL 率，降不下来再报。') },
+      { t: '14:33', what: '记进议题，挂上常驻探针', to: 'back',
+        log: ['📡', '<b>注册常驻探针</b> <code>w_fqc_fixture_recheck</code>\n只读 test_records，每 10 分钟一次\n<span class="dim">探针代码不能联网、不能起子进程、不能读环境变量</span>'] },
+    ],
+  },
+}
+
+const q = new URLSearchParams(location.search)
+const S = SCENES[q.get('scene')] || SCENES.day
+document.getElementById('tab-' + (SCENES[q.get('scene')] ? q.get('scene') : 'day')).classList.add('on')
+document.title = S.title + ' · open-coo 演示'
+document.getElementById('title').textContent = S.title
+document.getElementById('sub').textContent = S.sub
+document.getElementById('foot').textContent = S.foot
+const main = document.getElementById('main')
+main.style.gridTemplateColumns = S.cols
+for (const w of S.windows) {
+  const av = w.log ? '<div class="av" style="background:#334155">⚙</div>' : (AV[w.av] || w.av)
+  const tag = w.tag ? `<span class="tag ${w.tag === '群' ? 'grp' : ''}">${w.tag}</span>` : ''
+  main.insertAdjacentHTML('beforeend',
+    `<section class="win ${w.log ? 'log' : ''}" id="w-${w.id}"><div class="whead">${av}<div><div class="name">${w.name} ${tag}</div><div class="meta">${w.meta}</div></div></div><div class="msgs" id="m-${w.id}"></div></section>`)
+}
+const ME = Object.fromEntries(S.windows.filter(w => w.me).map(w => [w.id, w.me]))
 
 function render(n, typing) {
-  for (const id of ['wang', 'grp', 'li']) document.getElementById('m-' + id).innerHTML = ''
-  for (const w of document.querySelectorAll('.win')) w.classList.remove('focus')
+  for (const w of S.windows) document.getElementById('m-' + w.id).innerHTML = ''
+  for (const el of document.querySelectorAll('.win')) el.classList.remove('focus')
   let last = null
-  STEPS.slice(0, n).forEach((s, i) => {
+  S.steps.slice(0, n).forEach((s, i) => {
     const box = document.getElementById('m-' + s.to)
     if (s.stamp) box.insertAdjacentHTML('beforeend', `<div class="stamp">${s.stamp}</div>`)
-    const isTyping = typing && i === n - 1 && s.who === 'bot'
-    const mine = ME[s.to] === s.who
-    box.insertAdjacentHTML('beforeend',
-      `<div class="row ${mine ? 'me' : ''}">${AV[s.who]}<div><div class="who">${NAMES[s.who]}</div>` +
-      (isTyping ? '<div class="typing">大飞正在输入…</div>' : s.html) + '</div></div>')
+    if (s.log) {
+      box.insertAdjacentHTML('beforeend',
+        `<div class="log"><span class="lt">${s.t}</span><span class="li">${s.log[0]}</span><div class="lx">${s.log[1]}${s.log[2] || ''}</div></div>`)
+    } else {
+      const isTyping = typing && i === n - 1 && s.who === 'bot'
+      const mine = ME[s.to] === s.who
+      box.insertAdjacentHTML('beforeend',
+        `<div class="row ${mine ? 'me' : ''}">${AV[s.who]}<div><div class="who">${NAMES[s.who]}</div>` +
+        (isTyping ? '<div class="typing">大飞正在输入…</div>' : s.html) + '</div></div>')
+    }
     last = s
   })
   if (last) {
@@ -161,34 +286,36 @@ function render(n, typing) {
     document.getElementById('what').textContent = last.what
     document.getElementById('w-' + last.to).classList.add('focus')
   }
-  for (const id of ['wang', 'grp', 'li']) {
-    const box = document.getElementById('m-' + id)
+  for (const w of S.windows) {
+    const box = document.getElementById('m-' + w.id)
     box.scrollTop = box.scrollHeight
   }
 }
 
-window.__steps = STEPS.length
+window.__steps = S.steps.length
+window.__isBot = S.steps.map(s => s.who === 'bot')
 window.__show = (n, typing = false) => render(n, typing)
 
-const q = new URLSearchParams(location.search)
 if (q.has('static')) {
   document.body.classList.add('static')
-  render(STEPS.length, false)
-  for (const w of document.querySelectorAll('.win')) w.classList.remove('focus')
-  document.getElementById('clock').textContent = '08:30 → 17:30'
-  document.getElementById('what').textContent = '一天'
+  render(S.steps.length, false)
+  for (const el of document.querySelectorAll('.win')) el.classList.remove('focus')
+  document.getElementById('clock').textContent = S.staticLabel[0]
+  document.getElementById('what').textContent = S.staticLabel[1]
 } else if (!q.has('manual')) {
-  // 自动播放:bot 消息先"正在输入"一会儿
+  // 自动播放:bot 消息先"正在输入"一会儿;播完停 6 秒重来
   let i = 0
   const tick = () => {
-    if (i >= STEPS.length) { setTimeout(() => { i = 0; tick() }, 6000); return }
+    if (i >= S.steps.length) { setTimeout(() => { i = 0; render(0); tick() }, 6000); return }
     i++
-    const bot = STEPS[i - 1].who === 'bot'
+    const bot = S.steps[i - 1].who === 'bot'
     render(i, bot)
     if (bot) setTimeout(() => render(i, false), 700)
-    setTimeout(tick, bot ? 2300 : 1400)
+    setTimeout(tick, bot ? 2600 : 1600)
   }
   render(0)
+  document.getElementById('clock').textContent = S.steps[0].t
+  document.getElementById('what').textContent = '…'
   setTimeout(tick, 600)
 }
 </script>
