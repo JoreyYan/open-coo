@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os'
 import { Store } from '../store.mjs'
 import { OpsStream } from '../ops-stream.mjs'
 import { parseGroupRiskDecision, enqueueGroupRiskJob } from '../group-risk.mjs'
-import { enqueueErpReviseJob } from '../erp-evolver.mjs'
+import { enqueueErpReviseJob, erpReviseRunPrompt, enqueueSelfEvolveJob, selfEvolveRunPrompt } from '../erp-evolver.mjs'
+import { heuristicTriage } from '../dual-track.mjs'
 import { businessEnvironment } from '../business.mjs'
 
 test('OpsStream validates live watchers, deduplicates fingerprints, and queues review-lane impulses', () => {
@@ -141,4 +142,82 @@ test('businessEnvironment compartmentalizes cloud MCP & GitHub tokens exclusivel
   const sandboxEnv = businessEnvironment({ ...prodConfig, sandbox: true }, { operation: 'infra_mcp' }, fakeSource)
   assert.equal(sandboxEnv.SOAI_GITHUB_TOKEN, undefined)
   assert.equal(sandboxEnv.SOAI_RAILWAY_TOKEN, undefined)
+})
+
+test('Dafei self-evolution queue deduplicates repeated conversation friction within cooldown and builds targeted prompts', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'soai-self-evolve-'))
+  try {
+    const store = new Store(join(dir, 'work.sqlite'))
+    const t0 = 1700001000000
+    const first = enqueueSelfEvolveJob(store, {
+      gap_id: 7,
+      target: 'dafei',
+      title: '出货查询自动穿透展示未挂发票明细',
+      problem: '同事问未挂 INV 是怎么回事时，原出货统计工具默认漏算未关联发票的出库行',
+      colleague_name: '赵明远',
+      colleague_quote: '(未挂 INV) 是怎么回事？',
+      module_hint: 'coo/data_tools.py',
+      chat_type: 'group',
+    }, t0)
+    assert.equal(first.queued, true)
+    assert.equal(first.cooldown, false)
+    assert.ok(first.job.event_id.startsWith('coo-review:self:'))
+
+    // Claimable directly on the COO review lane
+    const claimed = store.claim('worker-self', t0 + 1, 60000, 3, 'review')
+    assert.equal(claimed?.id, first.job.id)
+
+    // Duplicate topic within 30 minutes is suppressed by cooldown
+    const dup = enqueueSelfEvolveJob(store, {
+      gap_id: 7,
+      target: 'dafei',
+      title: '出货查询自动穿透展示未挂发票明细！',
+      problem: '再次触发同一问题',
+      module_hint: 'coo/data_tools.py',
+    }, t0 + 5 * 60 * 1000)
+    assert.equal(dup.queued, false)
+    assert.equal(dup.cooldown, true)
+
+    // After 31 minutes, topic can be re-evaluated if still needed
+    const afterCooldown = enqueueSelfEvolveJob(store, {
+      gap_id: 7,
+      target: 'dafei',
+      title: '出货查询自动穿透展示未挂发票明细',
+      problem: '冷却窗口后新进展',
+      module_hint: 'coo/data_tools.py',
+    }, t0 + 31 * 60 * 1000)
+    assert.equal(afterCooldown.queued, true)
+
+    // Prompt builders select propose_dafei_upgrade for self upgrades
+    const selfPrompt = selfEvolveRunPrompt({
+      gap_id: 7,
+      target: 'dafei',
+      title: '优化群聊职责识别',
+      problem: '误催非品质负责人',
+    })
+    assert.match(selfPrompt, /propose_dafei_upgrade/)
+    assert.match(selfPrompt, /resolve_capability_gap/)
+
+    const revPromptSelf = erpReviseRunPrompt({
+      upgrade_id: 'DF-20261209-112233',
+      target_scope: 'dafei',
+      pr_number: 285,
+      title: '优化群聊职责识别',
+      reason: '同事纠正',
+      files: ['dsh/skills/coo-review/SKILL.md'],
+      speaker_name: '赵明远',
+      feedback: '把仓库退货场景也写清楚',
+    })
+    assert.match(revPromptSelf, /张大飞自身进化升级返工修订/)
+    assert.match(revPromptSelf, /propose_dafei_upgrade/)
+
+    // Short colleague correction/upgrade/code-verification utterances route to deep track instead of short_chat fast track
+    const route = heuristicTriage('大飞，你查错了，自己升级改一下')
+    assert.equal(route?.track, 'deep')
+    assert.equal(heuristicTriage('是通过看代码得出的还是猜出来的？')?.track, 'deep')
+    assert.equal(heuristicTriage('你提的需求我看不懂，哪个字段没上传？')?.track, 'deep')
+    store.db.close()
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

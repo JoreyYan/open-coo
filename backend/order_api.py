@@ -16,6 +16,7 @@ import requests
 from datetime import datetime
 from flask import Blueprint, request, jsonify, send_file
 from master_data import reads_record, reads_table, writes_tables
+from middleware.auth_middleware import require_auth
 from order_items import (OrderItemError, encode_order_item_remark, finite_order_number,
                          order_item_view, shipped_quantity_view)
 
@@ -40,7 +41,7 @@ def _get_token():
 
 
 @reads_table('table_id')  # 主数据 6 张表交给 master_data(MASTER_READ),其他表照旧
-def _list_records(table_id, token, page_size=500):
+def _list_records(table_id, token, page_size=500, *, strict=False):
     out = []
     page_token = None
     while True:
@@ -52,7 +53,10 @@ def _list_records(table_id, token, page_size=500):
             headers={'Authorization': f'Bearer {token}'},
             params=params, timeout=60,
         )
-        d = r.json().get('data', {})
+        payload = r.json()
+        if strict and payload.get('code') != 0:
+            raise RuntimeError('读取关联记录失败，请稍后重试')
+        d = payload.get('data', {})
         out.extend(d.get('items') or [])
         if not d.get('has_more'):
             break
@@ -82,6 +86,7 @@ def _get_record(table_id, record_id, token):
     r = requests.get(
         f'https://open.feishu.cn/open-apis/bitable/v1/apps/{_ERP_APP_TOKEN}/tables/{table_id}/records/{record_id}',
         headers={'Authorization': f'Bearer {token}'}, timeout=30,
+        params={'automatic_fields': 'true'} if table_id == _ORDER_TABLE else None,
     )
     d = r.json()
     if d.get('code') == 0:
@@ -673,6 +678,8 @@ def get_order(record_id):
                 'record_id':    rec['record_id'],
                 'order_no':     _extract_text(f.get('订单号码', '')),
                 'customer':     _extract_text(f.get('客户', '')),
+                'customer_record_id': (_extract_linked_ids(f.get('客户', [])) or [''])[0],
+                'edit_version': rec.get('last_modified_time'),
                 **item,
                 'qty_total':    qty_total,
                 **shipment,
@@ -689,3 +696,165 @@ def get_order(record_id):
     except Exception as e:
         import traceback; traceback.print_exc()
         return jsonify({'success': False, 'error': str(e)}), 500
+
+
+_EDIT_TEXT_FIELDS = {
+    'order_no': '订单号码', 'order_date': '下单日期',
+    'payment_terms': 'PAYMENT TERMS', 'status': '订单状态',
+}
+_EDIT_ITEM_FIELDS = ('order_kind', 'item_description', 'customer_line_no', 'unit', 'remark')
+_EDIT_FIELDS = set(_EDIT_TEXT_FIELDS) | set(_EDIT_ITEM_FIELDS) | {
+    'customer_record_id', 'product_record_id', 'qty_total', 'unit_price', 'promise_date_ms',
+}
+
+
+def _edit_order_item(fields):
+    return order_item_view(_extract_text(fields.get('备注', '')),
+                           product_ids=_extract_linked_ids(fields.get('产品', [])),
+                           product_name='', part_no='')
+
+
+def _po_item_identity(value):
+    text = _extract_text(value).strip()
+    return (text.lstrip('0') or '0') if text.isdecimal() else text
+
+
+@order_bp.route('/api/erp/orders/<record_id>', methods=['PUT'])
+@require_auth
+@writes_tables('订单')
+def update_order(record_id):
+    """Update the submitted fields on one PO item, using the detail version."""
+    import erp_local
+    from erp_local_model import FieldError
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or data.keys() - _EDIT_FIELDS - {'edit_version'}:
+        return jsonify({'success': False, 'error': '包含无法修改的订单字段'}), 400
+    token = _get_token()
+    if not token:
+        return jsonify({'success': False, 'error': '无法连接订单数据服务'}), 503
+    try:
+        rec = _get_record(_ORDER_TABLE, record_id, token)
+        if not rec:
+            return jsonify({'success': False, 'error': '订单不存在'}), 404
+        version = rec.get('last_modified_time')
+        local = erp_local.mode() == 'local'
+        if (local or version is not None) and (
+                type(data.get('edit_version')) is not int or data['edit_version'] != version):
+            return jsonify({'success': False, 'error': '订单已被更新，请重新打开后再修改'}), 409
+
+        current = rec['fields']
+        item = _edit_order_item(current)
+        original_customer = (_extract_linked_ids(current.get('客户')) or [''])[0]
+        original_po = _extract_text(current.get('订单号码'))
+        old_product = item['product_record_id']
+        fields = {}
+
+        for key, field in _EDIT_TEXT_FIELDS.items():
+            if key not in data:
+                continue
+            if not isinstance(data[key], str):
+                raise OrderItemError(f'{field}必须是文本')
+            value = data[key].strip()
+            if key == 'order_no' and not value:
+                raise OrderItemError('订单号码不能为空')
+            if key == 'status' and value not in ('已下单', '预下单'):
+                raise OrderItemError('请选择有效的订单状态')
+            fields[field] = (value or None) if key == 'payment_terms' else value
+        if 'promise_date_ms' in data:
+            value = data['promise_date_ms']
+            if value is not None and (type(value) is not int or not 0 < value <= 253402185599999):
+                raise OrderItemError('交期必须是有效日期')
+            fields['PromiseDate'] = value
+
+        customer = data.get('customer_record_id', original_customer)
+        product = data.get('product_record_id', old_product)
+        if not isinstance(customer, str) or not isinstance(product, str):
+            raise OrderItemError('请选择已建档的客户及产品')
+        customer, product = customer.strip(), product.strip()
+        if 'customer_record_id' in data:
+            if not customer or not _get_record(_CUSTOMER_TABLE, customer, token):
+                raise OrderItemError('请选择已建档的客户')
+            fields['客户'] = [customer]
+
+        kind = data.get('order_kind', item['order_kind'])
+        if 'product_record_id' in data or 'order_kind' in data:
+            if kind == 'product' and not product:
+                raise OrderItemError('产品订单必须关联已建档产品')
+            if kind == 'tooling' and product:
+                raise OrderItemError('模具订单不能关联成品产品')
+        if 'product_record_id' in data:
+            fields['产品'] = [product] if product else []
+        if any(key in data for key in _EDIT_ITEM_FIELDS):
+            fields['备注'] = encode_order_item_remark(
+                data.get('remark', item['remark']),
+                **{key: data.get(key, item[key]) for key in _EDIT_ITEM_FIELDS if key != 'remark'},
+            )
+
+        if 'qty_total' in data:
+            qty = finite_order_number(data['qty_total'], '下单数量')
+            shipped = shipped_quantity_view(_extract_text(current.get('已出数量')), qty, '')['qty_shipped']
+            if shipped is not None and qty < shipped:
+                raise OrderItemError('下单数量不能小于已出货数量')
+            fields['下单数量（QTY）'] = qty
+        if 'unit_price' in data:
+            fields['单价（RMB）'] = str(finite_order_number(data['unit_price'], '单价', allow_zero=True))
+
+        po = fields.get('订单号码', original_po)
+        line = _po_item_identity(data.get('customer_line_no', item['customer_line_no']))
+        original_line = _po_item_identity(item['customer_line_no'])
+        scope_changed = (customer, _po_item_identity(po), line) != (
+            original_customer, _po_item_identity(original_po), original_line)
+        if scope_changed or product != old_product or kind != item['order_kind']:
+            shipped = shipped_quantity_view(_extract_text(current.get('已出数量')), 0, '')['qty_shipped']
+            if shipped or any(record_id in _extract_linked_ids(row['fields'].get('关联订单'))
+                              for table in (_DELIVERY_T, _INV_DETAIL_T)
+                              for row in _list_records(table, token, strict=True)):
+                return jsonify({'success': False, 'error':
+                    '该订单已有交付或出货记录，不能更改客户、订单号、项次、订单类型或关联产品'}), 409
+        if scope_changed and any(
+            row['record_id'] != record_id
+            and customer in _extract_linked_ids(row['fields'].get('客户'))
+            and _po_item_identity(row['fields'].get('订单号码')) == _po_item_identity(po)
+            and _po_item_identity(_edit_order_item(row['fields'])['customer_line_no']) == line
+            for row in _list_records(_ORDER_TABLE, token, strict=True)
+        ):
+            return jsonify({'success': False, 'error': '此客户的订单号和项次已存在'}), 409
+
+        if product != old_product or 'qty_total' in data or 'unit_price' in data:
+            qty = finite_order_number(fields.get('下单数量（QTY）', current.get('下单数量（QTY）', 0)),
+                                      '下单数量')
+            old_price = _extract_text(current.get('单价（RMB）')) or 0
+            price = finite_order_number(fields.get('单价（RMB）', old_price),
+                                        '单价', allow_zero=True)
+            amount = qty * price
+            if not math.isfinite(amount):
+                raise OrderItemError('订单金额超出有效数值范围')
+        if product and (product != old_product or 'qty_total' in data or 'unit_price' in data):
+            prod = _get_record(_PRODUCT_TABLE, product, token)
+            if not prod:
+                raise OrderItemError('关联产品不存在，请重新选择已建档产品')
+            pf = prod['fields']
+            from project_api import order_stage_gate
+            allowed, error = order_stage_gate(
+                _extract_text(pf.get('产品名称')), amount,
+                (_extract_text(pf.get('产品料号')) or _extract_text(pf.get('手动料号'))).strip(),
+            )
+            if not allowed:
+                raise OrderItemError(error)
+
+        if fields:
+            if local:
+                erp_local.engine().update(_ORDER_TABLE, record_id, fields, expected_version=version)
+            else:
+                result = _update_record(_ORDER_TABLE, record_id, fields, token)
+                if result.get('code') != 0:
+                    return jsonify({'success': False, 'error': f"修改订单失败：{result.get('msg', '')}"}), 400
+        return jsonify({'success': True, 'record_id': record_id, 'order_no': po})
+    except OrderItemError as exc:
+        return jsonify({'success': False, 'error': str(exc)}), 400
+    except FieldError as exc:
+        return jsonify({'success': False, 'error': str(exc)}), 409 if exc.code == 1254090 else 400
+    except Exception:
+        import traceback; traceback.print_exc()
+        return jsonify({'success': False, 'error': '保存结果未确认，请重新打开订单核对'}), 503

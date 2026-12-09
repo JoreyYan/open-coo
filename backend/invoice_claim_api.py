@@ -147,6 +147,15 @@ def _submission(sb, data, user):
             'snapshot': snapshot, 'lines': lines, 'reason': reason, 'created_by': user}
 
 
+def _kingdee_code(line):
+    """补开单与原 INV 一样,在客户料号旁并列印金蝶料号;查不到就留空。"""
+    try:
+        import kingdee_codes
+        return kingdee_codes.lookup(line.get('part_no'), line.get('customer_part_no'))
+    except Exception:
+        return ''
+
+
 def document_context(claim, draft=False):
     snapshot = claim['snapshot']
     context = deepcopy(snapshot['context'])
@@ -161,6 +170,7 @@ def document_context(claim, draft=False):
                            'unit_price_text': format(Decimal(x['unit_price']), 'f'),
                            'qty_text': format(Decimal(x['qty']), 'f').rstrip('0').rstrip('.') if '.' in x['qty'] else x['qty'],
                            'product_name_en': x['description_en'],
+                           'kingdee_code': _kingdee_code(x),
                            'delivery_ref': 'PO ' + x['order_no'] + (' Item ' + x['po_line'] if x.get('po_line') else '')}
                           for x in claim['lines']])
     if claim.get('status') and claim['status'] != 'active':

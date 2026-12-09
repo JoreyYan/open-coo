@@ -7,6 +7,7 @@ import copy
 import io
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 from urllib.parse import unquote, urlparse
 
 import pytest
@@ -15,7 +16,7 @@ from requests.models import Response
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_erp_local import F, T_ORDER, env, rows, turn_on  # noqa: E402, F401
+from tests.test_erp_local import F, T_ORDER, env, rows, turn_on  # noqa: E402, F401
 import erp_local as local  # noqa: E402
 import order_api as api  # noqa: E402
 from order_items import decode_order_item_remark  # noqa: E402
@@ -50,10 +51,53 @@ def native_order_client(env, monkeypatch):
             return response
         return original_transport(adapter, request, *args, **kwargs)
 
-    monkeypatch.setattr(local, '_orig_send', transport)
-    app = Flask(__name__)
-    app.register_blueprint(api.order_bp)
-    return app.test_client(), env
+    with monkeypatch.context() as scope:
+        scope.setattr(local, '_orig_send', transport)
+        app = Flask(__name__)
+        app.register_blueprint(api.order_bp)
+        yield app.test_client(), env
+
+
+def test_native_edit_keeps_order_identity_and_rejects_stale_or_unsafe_writes(native_order_client, monkeypatch):
+    client, state = native_order_client
+    monkeypatch.setattr('middleware.auth_middleware.AuthService', lambda: SimpleNamespace(
+        get_user_from_token=lambda token: {'id': 'test-editor'} if token == 'test-session' else None))
+    headers = {'Authorization': 'Bearer test-session'}
+    original = client.post('/api/erp/orders/create', json={
+        'order_no': 'PO-EDIT', 'customer_record_id': 'cu1', 'order_kind': 'sample',
+        'customer_line_no': '00010', 'item_description': '客戶原品名', 'qty_total': 2,
+        'unit_price': 5, 'unit': 'EA', 'remark': 'original note',
+    })
+    assert original.status_code == 200, original.json
+    rid = original.json['record_id']
+    url = f'/api/erp/orders/{rid}'
+    before = client.get(url).json['order']
+    assert before['customer_record_id'] == 'cu1'
+    assert isinstance(before['edit_version'], int)
+    update = {'edit_version': before['edit_version'], 'qty_total': 3, 'unit_price': 8,
+              'remark': 'corrected note'}
+
+    assert client.put(url, json=update).status_code == 401
+    result = client.put(url, json=update, headers=headers)
+    assert result.status_code == 200, result.json
+    after = client.get(url).json['order']
+    assert (after['record_id'], after['order_no'], after['customer_line_no']) == (rid, 'PO-EDIT', '00010')
+    assert (after['order_kind'], after['item_description'], after['unit']) == ('sample', '客戶原品名', 'EA')
+    assert (after['amount'], after['remark']) == (24, 'corrected note')
+    assert client.put(url, json=update, headers=headers).status_code == 409
+
+    changed = client.put(url, json={'edit_version': after['edit_version'], 'order_kind': 'tooling',
+                                   'item_description': '磁芯模具', 'unit': 'SET'}, headers=headers)
+    assert changed.status_code == 200, changed.json
+    tooling = client.get(url).json['order']
+    assert (tooling['order_kind'], tooling['item_description'], tooling['unit']) == ('tooling', '磁芯模具', 'SET')
+
+    state.eng.update(T_ORDER, rid, {'已出数量': '2'})
+    version = client.get(url).json['order']['edit_version']
+    result = client.put(url, json={'edit_version': version, 'qty_total': 1}, headers=headers)
+    assert result.status_code == 400 and '已出货' in result.json['error']
+    result = client.put(url, json={'edit_version': version, 'order_kind': 'sample'}, headers=headers)
+    assert result.status_code == 409 and '交付或出货' in result.json['error']
 
 
 @pytest.mark.parametrize('kind,unit', [('tooling', 'SET'), ('sample', 'PCS')])

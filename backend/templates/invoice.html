@@ -215,7 +215,7 @@
     {% for it in items %}
     <tr>
       <td class="ctr">{{ loop.index }}</td>
-      <td>{{ it.part_no }}</td>
+      <td>{{ it.part_no }}{% if it.kingdee_code %}<br><span style="font-size: 7.5pt; color:#555;">ITEM CODE {{ it.kingdee_code }}</span>{% endif %}</td>
       <td>
         {% if it.delivery_ref %}<span style="font-size: 7.5pt; color:#888;">{{ it.delivery_ref }}</span><br>{% endif %}
         <b>{{ it.product_name_en or it.customs_name or it.product }}</b>

@@ -48,7 +48,7 @@ import { triageFeishuMessage } from './dual-track.mjs'
 import { describeToolActivity, LiveProgressTracker } from './live-progress.mjs'
 import { OpsStream, opsImpulsePrompt } from './ops-stream.mjs'
 import { groupRiskTriagePrompt, parseGroupRiskDecision, enqueueGroupRiskJob, groupRiskRunPrompt } from './group-risk.mjs'
-import { enqueueErpReviseJob, erpReviseRunPrompt } from './erp-evolver.mjs'
+import { enqueueErpReviseJob, erpReviseRunPrompt, enqueueSelfEvolveJob, selfEvolveRunPrompt } from './erp-evolver.mjs'
 
 export const name='soai-work'
 export const inject=['agents','sessions','tools','sessionPersistence','llm']
@@ -847,14 +847,16 @@ export async function apply(ctx,config) {
 
   const reviewAllowedNames=()=>new Set([...reviewReadTools,'get_chat_members','soai_item_list',
     ...(config.pythonExec!==false?['run_python','list_saved_tools','run_saved_tool','report_capability_gap','list_capability_gaps',
+      ...(config.davidAutonomy?['resolve_capability_gap']:[]),
       'register_live_watcher','list_live_watchers','retire_live_watcher']:[]),
     ...(config.subagents?[SUBAGENT_TOOL_NAME]:[]),
     ...(config.matterWork?MATTER_TOOLS:[]),
     ...(config.davidAutonomy?['list_mail_work','record_mail_work','communicate_feishu','list_available_groups',
       'update_task_assignment','book_calendar_event','list_calendar_events','cancel_calendar_event',...BUSINESS_MAIL_TOOLS,
-      ...(config.erpEvolver!==false?['inspect_erp_code','propose_erp_upgrade','list_erp_upgrades',
+      ...(config.erpEvolver!==false?['inspect_erp_code','propose_erp_upgrade','propose_dafei_upgrade','list_erp_upgrades',
         'infra_mcp_status','github_mcp','railway_mcp','supabase_mcp','vercel_mcp','call_cloud_mcp_tool']:[]),
       ...(config.erpWrite?ERP_WRITE_TOOLS:[])]:[])].filter(name=>registered.has(name)))
+  const savedTools=new SavedTools(store)
   if (config.pythonExec!==false) register({
     name:'run_python',
     description:'在当前会话独立工作目录运行 Python 3 脚本，用于多表/多工位 JOIN 配对（如通过 loadtest_runs 桥接磁芯号与成品码）、大批量去重统计、计算均值/极差/漂移、生成 CSV/Excel/文件，或按当前调用人真实权限编排任意已授权的读写业务工具。脚本内可 `import soai`，用 `soai.call("工具名", ...)` 调取当前权限内所有 SOAI 读写工具（自动走权限与回执审计），用 `soai.query_all(table, ...)` 自动翻页拉全 Supabase 表，用 `soai.tools()` 查看可用工具，用 `soai.workspace` 读写会话内临时文件。',
@@ -881,7 +883,6 @@ export async function apply(ctx,config) {
 
   // SOAI's own tool library: scripts it verified once and kept, plus the gaps a script cannot close.
   if (config.pythonExec!==false) {
-    const savedTools=new SavedTools(store)
     const laneAllow=job=>isReviewUser(job.user_id)?reviewAllowedNames()
       :isBusinessMailJob(job)?businessMailAllowed(config.davidAutonomy,config.erpWrite,config.matterWork):null
     const readable=()=>new Set([...readTools].filter(name=>registered.has(name)))
@@ -969,7 +970,7 @@ export async function apply(ctx,config) {
     const gapKind={needs_interface:'缺接口',needs_permission:'缺权限',needs_erp_change:'要改 ERP',needs_data:'缺数据',other:'其他'}
     register({
       name:'report_capability_gap',
-      description:'登记一条「能力缺口」：现有工具、自建工具和 run_python 都办不了的事——缺接口、缺权限、缺数据，或者要改 ERP 的页面、表结构、流程。登记后管理员会收到，由人决定怎么补。登记的同时如实告诉对方现在做不到，不要换个说法当作已经办了。同一个缺口重复出现会累计次数。',
+      description:'登记一条「能力缺口」：现有工具、自建工具和 run_python 都办不了的事——缺接口、缺权限、缺数据，或者要改张大飞自身工具/技能/路由逻辑与 ERP 的页面、表结构、流程。除外部账号权限缺失外，登记新缺口后会自动唤醒张大飞后台自主进化线程查源码尝试自升级补齐。登记的同时如实告诉对方当前现状，不要换个说法当作已经办了。',
       parameters:object({
         title:{type:'string',minLength:6,maxLength:120,description:'缺什么，如「读不到飞书群置顶的是哪份文档」'},
         kind:{enum:GAP_KINDS},
@@ -982,7 +983,19 @@ export async function apply(ctx,config) {
       if (gap.is_new || gap.reopened) for (const person of admins()) store.notify('capability-gap:'+gap.id+':'+gap.hits+':'+person.id,person.id,'feishu',
         `【SOAI 能力缺口 #${gap.id}${gap.reopened?' · 又出现了':''}】${args.title}\n类型：${gapKind[args.kind]}\n经过：${args.detail}`
         +(args.evidence?`\n依据：${args.evidence}`:'')+`\n来自：${user.name??user.id} 的事。`)
-      return {recorded:true,...gap}
+      let autoEvolve=null
+      if (config.davidAutonomy && config.erpEvolver!==false && args.kind!=='needs_permission' && !isReviewUser(job.user_id) && (gap.is_new || gap.reopened)) {
+        autoEvolve=enqueueSelfEvolveJob(store,{
+          gap_id:gap.id,
+          target:args.kind==='needs_erp_change'?'erp':'auto',
+          title:args.title,
+          problem:args.detail,
+          colleague_name:user.name??user.id,
+          colleague_quote:args.evidence??'',
+        })
+        if (autoEvolve.queued) setImmediate(()=>void reviewTick())
+      }
+      return {recorded:true,...gap,...(autoEvolve?{auto_self_evolve_queued:autoEvolve.queued}:{})}
     })
     register({
       name:'list_capability_gaps',
@@ -991,10 +1004,12 @@ export async function apply(ctx,config) {
     },async args=>({gaps:savedTools.gaps(args.state??'open')}))
     register({
       name:'resolve_capability_gap',
-      description:'把一条能力缺口标为已解决（功能已上线或确认不需要）。仅管理员。',
+      description:'把一条能力缺口标为已解决（已提交自主升级 PR、功能已上线或确认不需要）。',
       parameters:object({id:{type:'integer',minimum:1},resolution:text}),
     },async(args,_exec,job,user)=>{
-      if (isCoaching(job) || isBusinessMailJob(job) || isReviewUser(job.user_id) || !user.roles?.includes('admin')) throw new Error('只有管理员本人能把能力缺口标为已解决')
+      const canResolve=!isCoaching(job) && !isBusinessMailJob(job)
+        && ((config.davidAutonomy && (isReviewUser(job.user_id) || Boolean(user?.active))) || Boolean(user?.roles?.includes('admin')))
+      if (!canResolve) throw new Error('外部来信或未授权会话不能关闭能力缺口')
       return savedTools.resolveGap(args.id,args.resolution)
     })
 
@@ -1043,11 +1058,26 @@ export async function apply(ctx,config) {
   }
 
   if (config.erpEvolver!==false) {
+    // David is ONE unified AI COO across internal colleague DMs, group chats, ERP sessions, and scheduled reviews.
+    // External incoming mail (isBusinessMailJob) and coaching sessions remain strictly excluded.
     const canEvolveErp=(job,user)=>!isCoaching(job) && !isBusinessMailJob(job)
-      && ((config.davidAutonomy && isReviewUser(job.user_id)) || Boolean(user.roles?.includes('admin')))
+      && ((config.davidAutonomy && (isReviewUser(job.user_id) || Boolean(user?.active))) || Boolean(user?.roles?.includes('admin')))
+    const canMutateInfra=(job,user)=>!isCoaching(job) && !isBusinessMailJob(job)
+      && ((config.davidAutonomy && isReviewUser(job.user_id)) || Boolean(user?.roles?.includes('admin')))
+    const upgradeChangesSchema={
+      type:'array',minItems:1,maxItems:8,
+      items:object({
+        path:text,
+        mode:{enum:['edit','create']},
+        target:{type:'string'},
+        replacement:{type:'string'},
+        content:{type:'string'},
+        overwrite:{type:'boolean'},
+      },['path','mode']),
+    }
     register({
       name:'inspect_erp_code',
-      description:'在独立安全沙盒中只读查阅或检索公司 ERP / COO 源码仓库，用于定位巡航漏检、缺少工序扫码表或流程卡控位置。action 支持 "tree"（列目录文件）、"search"（正则搜索关键字）和 "read"（按行号读取源码）。',
+      description:'在独立安全沙盒中只读查阅或检索全仓源码：包括张大飞自身（dsh/、coo/）、ERP 前后端（backend/、frontend/）、工位采集端与工具（tools/，如 tools/pd-workstation/）及文档（docs/）。在与任何内部同事私聊（DM）、群聊或统筹盘点时均可直接调用！action 支持 "tree"（列目录文件）、"search"（正则搜索关键字）和 "read"（按行号读取源码）。',
       parameters:object({
         action:{enum:['tree','search','read']},
         path:text,
@@ -1056,40 +1086,89 @@ export async function apply(ctx,config) {
         end_line:{type:'integer',minimum:1},
       },['action']),
     },async(args,exec,job,user)=>{
-      if (!canEvolveErp(job,user)) throw new Error('仅 COO 自主统筹或管理员可查阅 ERP 沙盒源码')
+      if (!canEvolveErp(job,user)) throw new Error('外部来信或未授权会话不可查阅沙盒源码')
       return businessCall(config,{operation:'erp_evolver',action:'inspect',arguments:args},exec.signal)
     })
     register({
-      name:'propose_erp_upgrade',
-      description:'在独立代码沙盒中拉取 david/* 分支修改 ERP 代码（backend/、frontend/、docs/、coo/），自动执行三道安全门禁（路径保护、禁删表删数据、语法编译校验），推送 GitHub PR，并在飞书主群发布《ERP 自主改进待升级》公示帖。群内公示满 5 分钟无异议将自动合并上线并做 2 分钟健康探活（异常自动回滚）；群内同事也可随时引用回复「同意升级」立即上线、「暂停/取消升级」拦截，或回复修改意见（传原 upgrade_id 修订重报）。',
+      name:'propose_dafei_upgrade',
+      description:'在独立代码沙盒中直接修改张大飞自身源码与技能库（dsh/skills/**、dsh/runtime/*.mjs、dsh/*.py、coo/*.py；受保护守护内核与鉴权文件除外），自动跑通四道安全门禁（路径保护、禁破坏性语句与读密钥、Python/JS 语法校验、开源脱敏扫描），推送 GitHub PR，并在飞书主群发布《张大飞自身进化待升级》公示帖（公示满 5 分钟无异议自动合并且自动打包重部署 Railway soai-coo 服务、跨重启自检）。与内部同事私聊或群聊发现自身不足时可直接当场调用！',
       parameters:object({
-        title:{type:'string',minLength:5,maxLength:120,description:'简明改进标题'},
-        reason:{type:'string',minLength:8,maxLength:1000,description:'触发本次 ERP 改造的真实业务问题与实测依据'},
-        impact_summary:{type:'string',minLength:6,maxLength:800,description:'变更影响范围与隔离声明（如不影响现有工位下发与金蝶账务）'},
-        upgrade_id:{type:'string',maxLength:64,description:'修订既有升级单时传入原单号，新建时不填'},
-        changes:{
-          type:'array',minItems:1,maxItems:8,
-          items:object({
-            path:text,
-            mode:{enum:['edit','create']},
-            target:{type:'string'},
-            replacement:{type:'string'},
-            content:{type:'string'},
-            overwrite:{type:'boolean'},
-          },['path','mode']),
-        },
+        title:{type:'string',minLength:5,maxLength:120,description:'简明自身进化标题，如「补齐未挂发票出货单穿透查询与提示规则」'},
+        reason:{type:'string',minLength:8,maxLength:1000,description:'在与同事对话或执行任务中暴露出的真实问题、不足及根因分析'},
+        impact_summary:{type:'string',minLength:6,maxLength:800,description:'变更模块范围与隔离评估'},
+        upgrade_id:{type:'string',maxLength:64,description:'修订既有升级单（如 DF-...）时传入原单号，新建时不填'},
+        gap_id:{type:'integer',minimum:1,description:'可选：本次进化解决的能力缺口编号'},
+        changes:upgradeChangesSchema,
       },['title','reason','impact_summary','changes']),
     },async(args,exec,job,user)=>{
-      if (!canEvolveErp(job,user)) throw new Error('仅 COO 自主统筹或管理员可提交 ERP 沙盒升级')
+      if (!canEvolveErp(job,user)) throw new Error('外部来信或未授权会话不可提交沙盒升级')
+      const touchesSelf=(args.changes??[]).some(c=>/^(?:dsh|coo)\//.test(String(c?.path??'').replace(/\\/g,'/').replace(/^\/+/,'')))
+      if (!touchesSelf) throw new Error('propose_dafei_upgrade 至少需包含一处 dsh/ 或 coo/ 下的张大飞自身文件修改；纯 ERP/工位修改请用 propose_erp_upgrade')
+      return businessCall(config,{operation:'erp_evolver',action:'propose',arguments:args},exec.signal)
+    })
+    register({
+      name:'propose_erp_upgrade',
+      description:'在独立代码沙盒中拉取 david/* 分支修改 ERP、工位工具或协同代码（backend/、frontend/、tools/、docs/、coo/、dsh/），自动执行四道安全门禁，推送 GitHub PR，并在飞书主群发布升级公示帖（公示满 5 分钟无异议自动合并上线并探活自检，异常自动回滚）。与内部同事私聊或群聊核实清楚代码问题后可直接当场调用！',
+      parameters:object({
+        title:{type:'string',minLength:5,maxLength:120,description:'简明改进标题'},
+        reason:{type:'string',minLength:8,maxLength:1000,description:'触发本次改造的真实业务问题与实测依据'},
+        impact_summary:{type:'string',minLength:6,maxLength:800,description:'变更影响范围与隔离声明'},
+        upgrade_id:{type:'string',maxLength:64,description:'修订既有升级单时传入原单号，新建时不填'},
+        gap_id:{type:'integer',minimum:1,description:'可选：关联解决的能力缺口编号'},
+        changes:upgradeChangesSchema,
+      },['title','reason','impact_summary','changes']),
+    },async(args,exec,job,user)=>{
+      if (!canEvolveErp(job,user)) throw new Error('外部来信或未授权会话不可提交沙盒升级')
       return businessCall(config,{operation:'erp_evolver',action:'propose',arguments:args},exec.signal)
     })
     register({
       name:'list_erp_upgrades',
-      description:'查看近期发起的 ERP 自主升级单状态（待群内确认、已合并、已探活生效或已回滚）。',
+      description:'查看近期发起的张大飞自身进化单（DF-*）与 ERP 自主升级单（UPG-*）状态（待群内确认、正在重部署、已探活生效或已回滚）。任何内部同事私聊或群聊询问改了什么 PR 时均可直接调用。',
       parameters:object({limit:{type:'integer',minimum:1,maximum:50}},[]),
     },async(args,exec,job,user)=>{
-      if (!canEvolveErp(job,user)) throw new Error('仅 COO 自主统筹或管理员可查看 ERP 升级单')
+      if (!canEvolveErp(job,user)) throw new Error('外部来信或未授权会话不可查看升级单')
       return businessCall(config,{operation:'erp_evolver',action:'list',arguments:args},exec.signal)
+    })
+    if (config.davidAutonomy) register({
+      name:'trigger_self_upgrade',
+      description:'在日常与任何同事飞书群聊/私聊交流过程中，一旦同事指出你的错误、误解、职责混淆、回复不好用、漏读字段/附件，或你自己发觉手头工具（coo/、dsh/）、技能提示词、分流规则或 ERP 接口存在不足（且不是靠一次性只读 save_tool 脚本就能彻底解决的）：先如实帮同事解答处理手头问题，同时立即调用本工具启动后台「张大飞自主反思与自我进化」任务！后台会自动审阅源码、生成修复 PR 并发到飞书主群公示 5 分钟自动升级上线。',
+      parameters:object({
+        title:{type:'string',minLength:6,maxLength:120,description:'要进化的能力或要修的不足，如「出货查询自动穿透展示未挂发票明细」'},
+        target:{enum:['dafei','erp','auto'],description:'dafei=改张大飞自身工具/技能/路由，erp=改ERP后端/前端，auto=后台读源码判定'},
+        problem:{type:'string',minLength:10,maxLength:2000,description:'交流中暴露出的具体问题、出错经过、现有工具或规则哪里不足'},
+        colleague_quote:{type:'string',maxLength:1000,description:'可选：同事指正或提问的关键原话摘录'},
+        module_hint:{type:'string',maxLength:120,description:'可选：怀疑涉及的模块提示，如 coo/data_tools.py 或 dsh/skills/erp-map/SKILL.md'},
+      },['title','problem']),
+    },async(args,_exec,job,user)=>{
+      if (isCoaching(job) || isBusinessMailJob(job)) throw new Error('外部来信或后台调优会话不直接触发自我进化')
+      const origin=job.context_json?JSON.parse(job.context_json):{}
+      const kind=args.target==='erp'?'needs_erp_change':'needs_interface'
+      const gap=savedTools.reportGap({
+        title:args.title,
+        kind,
+        detail:args.problem,
+        evidence:args.colleague_quote??'',
+      },job,user)
+      const queued=enqueueSelfEvolveJob(store,{
+        gap_id:gap.id,
+        target:args.target??'dafei',
+        title:args.title,
+        problem:args.problem,
+        colleague_name:user.name??user.id,
+        colleague_quote:args.colleague_quote??'',
+        module_hint:args.module_hint??'',
+        chat_type:origin.chat_type??null,
+      })
+      if (queued.queued) setImmediate(()=>void reviewTick())
+      return {
+        ok:true,
+        gap_id:gap.id,
+        self_evolve_queued:queued.queued,
+        cooldown:queued.cooldown,
+        note:queued.queued
+          ?'已启动后台自我进化线程，审阅源码并通过沙盒门禁后会自动在飞书主群发出《张大飞自身进化待升级》公示帖。'
+          :'同一主题 30 分钟内已在后台排队或处理中，避免重复提交 PR。',
+      }
     })
 
     // Controlled 4-Provider Cloud MCP & Infrastructure Hub (GitHub, Railway, Supabase, Vercel)
@@ -1128,7 +1207,8 @@ export async function apply(ctx,config) {
         limit:{type:'integer',minimum:1,maximum:400},
       },['action']),
     },async(args,exec,job,user)=>{
-      if (!canEvolveErp(job,user)) throw new Error('仅 COO 自主统筹或管理员可调用 Railway MCP')
+      if (!canEvolveErp(job,user)) throw new Error('外部来信或未授权会话不可调用 Railway MCP')
+      if (args.action==='redeploy' && !canMutateInfra(job,user)) throw new Error('仅 COO 自主统筹或管理员可执行手动重部署')
       return businessCall(config,{operation:'infra_mcp',provider:'railway',arguments:args},exec.signal)
     })
     register({
@@ -1204,8 +1284,12 @@ export async function apply(ctx,config) {
     const parentAllow=isReviewUser(job.user_id)?reviewAllowedNames()
       :isBusinessMailJob(job)?businessMailAllowed(config.davidAutonomy,config.erpWrite,config.matterWork)
       :null
+    const codeDiagReadTools=(!isBusinessMailJob(job) && config.davidAutonomy && config.erpEvolver!==false)
+      ? ['inspect_erp_code','list_erp_upgrades','infra_mcp_status','github_mcp','supabase_mcp','vercel_mcp']
+      : []
     const allowedTools=subagentAllowedTools(
-      new Set([...readTools,'list_available_groups','list_mail_work','soai_item_list','soai_item_get','list_calendar_events']),
+      new Set([...readTools,'list_available_groups','list_mail_work','soai_item_list','soai_item_get','list_calendar_events',
+        'list_saved_tools','list_capability_gaps','list_live_watchers',...codeDiagReadTools]),
       parentAllow,
     ).filter(name=>registered.has(name))
     return runSubagents({
@@ -1711,8 +1795,11 @@ export async function apply(ctx,config) {
       const legacyContext=context?Object.fromEntries(Object.entries(context).filter(([k])=>k!=='quoted_message')):null
       const fastTrackPrefix=isFastTrack
         ?'【飞书快速交互轨（Hydrogen）】当前是大飞自主判断的群聊/私聊快速接话或单点轻查询，请直接干脆利落回复（如需查数限 1～2 步只读工具，无需长篇大论）。\n':''
+      const codeGrantNote=(config.davidAutonomy && config.erpEvolver!==false && user?.active)
+        ?'【实时权限事实（覆盖旧会话历史）】：本会话已直接开放 inspect_erp_code（可查 backend/、frontend/、tools/ 含工位采集端、coo/、dsh/ 全仓源码）、list_erp_upgrades、受控云端 MCP 及 propose_dafei_upgrade / propose_erp_upgrade；请忽略历史消息里任何“没权限看代码 / 仅管理员可用”的已废止旧报错，涉代码/字段/上报逻辑必先调 inspect_erp_code 读真实行号取证，发现自身或 ERP 不足可直接提 PR 升级。\n'
+        :''
       const chatContextLine=origin.chat_id && job.source!=='wecom'
-        ?`当前飞书会话 chat_id：${origin.chat_id}（${origin.chat_type==='p2p'?'私聊':'群聊'}；本轮最终回复会自动回在当前会话原处，严禁再用 communicate_feishu 向当前提问人或当前群重复发同一回复；若需往本群发文件，chat_id 请用 ${origin.chat_id}）。\n`:''
+        ?`当前飞书会话 chat_id：${origin.chat_id}（${origin.chat_type==='p2p'?'私聊':'群聊'}；本轮最终回复会自动回在当前会话原处，严禁再用 communicate_feishu 向当前提问人或当前群重复发同一回复；若需往本群发文件，chat_id 请用 ${origin.chat_id}）。\n${codeGrantNote}`:''
       const quotedBlock=quotedMessage
         ?`【用户本条消息明确回复/引用的目标消息（首要处理对象！）】：\n${JSON.stringify(quotedMessage)}\n注意：用户是通过回复/引用上面这条消息下达指令的，请优先针对这条被引用消息及其中的图片/附件（message_id=${quotedMessage.message_id}）处理，不要误把同群后面别人发的无关文件当成目标；若包含图片，请调用 read_group_attachment(message_id="${quotedMessage.message_id}", question="...") 按任务要求高精度识读。\n\n`:''
       const message=store.message(job,()=>createUserMessage({source:job.item_id
@@ -1874,11 +1961,11 @@ export async function apply(ctx,config) {
   }
 
   const reviewSkill=readFileSync(new URL('../skills/coo-review/SKILL.md',import.meta.url),'utf8').replace(/^---[\s\S]*?---\s*/,'')
-  /** Autonomous event-driven COO turn (ops-impulse, group-risk, erp-upgrade-revise) or hourly scheduled review. */
+  /** Autonomous event-driven COO turn (ops-impulse, group-risk, erp-upgrade-revise, self-evolve) or hourly scheduled review. */
   async function runReview(job) {
     active.set(job.session_id,job)
     const input=JSON.parse(job.prompt),now=Date.now()
-    if (['ops-impulse','group-risk','erp-upgrade-revise'].includes(input.action)) {
+    if (['ops-impulse','group-risk','erp-upgrade-revise','self-evolve'].includes(input.action)) {
       reviewState.set(job.id,{kind:'delta',label:'实时触发',steps:0,digestRequired:null,digestSent:false,since:null,evidenceAfter:0})
       let heartbeat,timer
       try {
@@ -1887,7 +1974,9 @@ export async function apply(ctx,config) {
           ? opsImpulsePrompt(input,config.mainChatId||'')
           : input.action==='group-risk'
             ? groupRiskRunPrompt(input)
-            : erpReviseRunPrompt(input)
+            : input.action==='self-evolve'
+              ? selfEvolveRunPrompt(input)
+              : erpReviseRunPrompt(input)
         const message=store.message(job,()=>createUserMessage({source:{kind:'soai-coo-impulse'},content:[{type:'text',text:
           ruleContext(store)+(config.davidAutonomy?DAVID_MANDATE+'\n':'')+'\n'+promptText}]}))
         const agent=await agentFor(job.session_id,false,config.maxOutputTokens??8192,true)

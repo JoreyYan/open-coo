@@ -1443,6 +1443,12 @@ def submit_invoice():
                 total_vol += vol_i
                 # PART NO 优先用客户料号
                 pdf_part_no = str(it.get('customer_part_no') or '').strip() or str(it.get('part_no') or '').strip()
+                # 金蝶料号与客户料号并列印(2026-12-09 起料号以金蝶为主;客户料号客户报关要用,照留)
+                try:
+                    import kingdee_codes
+                    _kd_code = kingdee_codes.lookup(it.get('part_no'), it.get('customer_part_no'))
+                except Exception:
+                    _kd_code = ''
                 # 交付订单/项次（写进 DESCRIPTION，标明这条交付哪个订单的哪个项次）
                 _ono = str(it.get('order_no') or '').strip()
                 _lno = str(it.get('line_no') or '').strip()
@@ -1451,6 +1457,7 @@ def submit_invoice():
                     'delivery_ref': _dref,
                     'product':     it.get('product') or '',
                     'part_no':     pdf_part_no,
+                    'kingdee_code': _kd_code,
                     'customs_name': it.get('customs_name') or '',
                     'product_name_en': it.get('product_name_en') or '',
                     'hs_code':     it.get('hs_code') or '',

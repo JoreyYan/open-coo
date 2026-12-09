@@ -170,7 +170,7 @@ class TestErpEvolverSafetyAndReplyFlow(unittest.TestCase):
             external_user = {'id': 'feishu:ou_ext', 'name': '外部访客', 'feishuOpenId': 'ou_ext', 'email': 'guest@vendor.com', 'active': True}
 
             with patch.object(erp_evolver.feishu, 'MAIN_CHAT_ID', 'oc_main'), \
-                 patch.dict('os.environ', {'SOAI_GITHUB_TOKEN': 'ghp_test_token', 'SOAI_UPGRADE_PROBE_DELAY_SEC': '9999'}), \
+                 patch.dict('os.environ', {'COO_INTERNAL_DOMAINS': 'example.com', 'SOAI_GITHUB_TOKEN': 'ghp_test_token', 'SOAI_UPGRADE_PROBE_DELAY_SEC': '9999'}), \
                  patch.object(erp_evolver, '_gh_api', return_value={'sha': 'merged999'}) as mock_gh, \
                  patch.object(erp_evolver, '_reply_in_thread', return_value='om_ack'):
 
@@ -241,7 +241,7 @@ class TestErpEvolverSafetyAndReplyFlow(unittest.TestCase):
             internal_user = {'id': 'feishu:ou_1', 'name': '赵明远', 'feishuOpenId': 'ou_1', 'email': 'junyu@example.com', 'active': True}
 
             with patch.object(erp_evolver.feishu, 'MAIN_CHAT_ID', 'oc_main'), \
-                 patch.dict('os.environ', {'SOAI_DAVID_AUTONOMY': 'on', 'SOAI_GITHUB_TOKEN': 'ghp_test_token', 'SOAI_UPGRADE_PROBE_DELAY_SEC': '9999'}), \
+                 patch.dict('os.environ', {'COO_INTERNAL_DOMAINS': 'example.com', 'SOAI_DAVID_AUTONOMY': 'on', 'SOAI_GITHUB_TOKEN': 'ghp_test_token', 'SOAI_UPGRADE_PROBE_DELAY_SEC': '9999'}), \
                  patch.object(erp_evolver, '_gh_api', return_value={'sha': 'auto_sha_5m'}) as mock_gh, \
                  patch.object(erp_evolver, '_reply_in_thread', return_value='om_ack'):
 
@@ -280,6 +280,142 @@ class TestErpEvolverSafetyAndReplyFlow(unittest.TestCase):
                 self.assertEqual(r1['merge_sha'], 'auto_sha_5m')
                 self.assertEqual(r2['state'], 'held')
                 self.assertIsNone(r2['auto_merge_after'])
+
+    def test_dafei_self_evolution_gates_tarball_cutover_and_rollback(self):
+        import io
+        import json
+        import subprocess
+        import tarfile
+
+        # 1. Allows Dafei's own tools, skills, and runtime logic, while blocking supervisor/firewall/secrets
+        valid_self = erp_evolver.validate_upgrade_changes([
+            {'path': 'dsh/skills/erp-map/SKILL.md', 'mode': 'create', 'content': '# Skill enhancement\n'},
+            {'path': 'dsh/runtime/dual-track.mjs', 'mode': 'edit', 'target': 'a', 'replacement': 'b'},
+            {'path': 'coo/data_tools.py', 'mode': 'edit', 'target': 'x = 1', 'replacement': 'x = 2'},
+        ])
+        self.assertEqual(erp_evolver.classify_target_scope([c['path'] for c in valid_self]), 'dafei')
+        self.assertEqual(erp_evolver.classify_target_scope(['dsh/group_routing.py', 'backend/api.py']), 'both')
+        self.assertEqual(erp_evolver.classify_target_scope(['dsh/group_routing.py', 'tools/pd-workstation/pd_test/uploader.py']), 'both')
+        self.assertEqual(erp_evolver.classify_target_scope(['tools/pd-workstation/pd_test/uploader.py']), 'erp')
+        self.assertEqual(erp_evolver.classify_target_scope(['backend/api.py']), 'erp')
+
+        # Workstation collector code under tools/ is readable & evolvable, while tools/opensource/ and tools/deploy/ remain locked
+        self.assertEqual(erp_evolver.normalize_rel_path('tools/pd-workstation/pd_test/uploader.py', for_read=True),
+                         'tools/pd-workstation/pd_test/uploader.py')
+        with self.assertRaises(ValueError):
+            erp_evolver.validate_upgrade_changes([{'path': 'tools/deploy/deploy.py', 'mode': 'create', 'content': 'x = 1\n'}])
+
+        card_md = erp_evolver._format_upgrade_post(
+            'DF-20261209-SELF01', 280, 'https://github.com/example-owner/SOAI/pull/280',
+            '补齐未挂发票出货单穿透查询', '对话中同事指出漏算未挂INV出货行', '仅增强 coo/data_tools.py 查询',
+            ['coo/data_tools.py'], delay_sec=300, target_scope='dafei',
+        )
+        self.assertIn('【张大飞自身进化待升级 · #280】', card_md)
+        self.assertIn('自动合并并打包重部署张大飞服务', card_md)
+
+        for protected in [
+            'dsh/production.py', 'dsh/transport.py', 'dsh/erp_evolver.py', 'dsh/infra_mcp_hub.py',
+            'dsh/package_release.py', 'dsh/runtime/business.mjs', 'dsh/runtime/production-gateway.mjs',
+            'coo/site_config.json', 'tools/opensource/scan.py',
+        ]:
+            with self.assertRaises(ValueError):
+                erp_evolver.validate_upgrade_changes([{'path': protected, 'mode': 'create', 'content': 'x = 1\n'}])
+
+        # Rejects reading high-privilege tokens inside self-evolved coo/dsh snippets
+        with self.assertRaises(ValueError):
+            erp_evolver.validate_upgrade_changes([
+                {'path': 'coo/data_tools.py', 'mode': 'create', 'content': 'import os\nk = os.getenv("SOAI_GITHUB_TOKEN")\n'}
+            ])
+
+        # 2. Build deterministic coo+dsh release tarball from a real temporary git commit
+        with tempfile.TemporaryDirectory() as repo_tmp:
+            repo_dir = Path(repo_tmp)
+            subprocess.run(['git', 'init'], cwd=repo_dir, check=True, capture_output=True)
+            subprocess.run(['git', 'config', 'user.name', 'Test'], cwd=repo_dir, check=True)
+            subprocess.run(['git', 'config', 'user.email', 'test@example.com'], cwd=repo_dir, check=True)
+            (repo_dir / 'coo').mkdir()
+            (repo_dir / 'dsh').mkdir()
+            (repo_dir / 'backend').mkdir()
+            (repo_dir / '.dockerignore').write_text('node_modules\n', encoding='utf-8')
+            (repo_dir / 'coo/railway.json').write_text(json.dumps({'build': {'dockerfilePath': 'coo/Dockerfile'}}), encoding='utf-8')
+            (repo_dir / 'coo/agent.py').write_text('OK = True\n', encoding='utf-8')
+            (repo_dir / 'dsh/worker.py').write_text('RUN = True\n', encoding='utf-8')
+            (repo_dir / 'backend/app.py').write_text('ERP = True\n', encoding='utf-8')
+            subprocess.run(['git', 'add', '.'], cwd=repo_dir, check=True)
+            subprocess.run(['git', 'commit', '-m', 'init'], cwd=repo_dir, check=True, capture_output=True)
+            head_sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=repo_dir, text=True).strip()
+
+            tar_bytes, manifest = erp_evolver.build_dafei_release_tarball(repo_dir, head_sha)
+            self.assertEqual(manifest['source_commit'], head_sha)
+            with tarfile.open(fileobj=io.BytesIO(tar_bytes), mode='r:gz') as tf:
+                names = set(tf.getnames())
+                self.assertIn('railway.json', names)
+                self.assertIn('dsh/release.json', names)
+                self.assertIn('coo/agent.py', names)
+                self.assertIn('dsh/worker.py', names)
+                self.assertNotIn('backend/app.py', names)
+                rel_meta = json.loads(tf.extractfile('dsh/release.json').read().decode('utf-8'))
+                self.assertEqual(rel_meta['source_commit'], head_sha)
+
+        # 3. End-to-end self-deploy cutover confirmation & failed-build auto-rollback
+        with tempfile.TemporaryDirectory() as tmp:
+            state_dir = Path(tmp)
+            db = erp_evolver._db_conn(state_dir)
+            with db:
+                db.execute('''
+                    INSERT INTO erp_upgrades(upgrade_id,pr_number,pr_url,branch,head_sha,title,reason,impact_summary,files_json,chat_id,confirm_message_id,state,created_at,updated_at,auto_merge_after,target_scope)
+                    VALUES
+                    ('DF-SELF-OK',281,'https://github.com/example-owner/SOAI/pull/281','david/df-1','h281','进化工具A','测试自部署切换','仅coo','["coo/data_tools.py"]','oc_main','om_df_281','awaiting_reply',100.0,100.0,400.0,'dafei'),
+                    ('DF-SELF-FAIL',282,'https://github.com/example-owner/SOAI/pull/282','david/df-2','h282','进化工具B','测试构建失败回滚','仅dsh','["dsh/worker.py"]','oc_main','om_df_282','deploying_self',100.0,100.0,NULL,'dafei')
+                ''')
+                db.execute("UPDATE erp_upgrades SET merge_sha='bad_sha_282', railway_deployment_id='dep-fail-282' WHERE upgrade_id='DF-SELF-FAIL'")
+            db.close()
+
+            transport = MagicMock()
+            transport.state = state_dir
+            transport.live_feedback = False
+            transport.db.execute.return_value.fetchall.return_value = []
+            transport.call.return_value = {'ok': True, 'runtime': 'dsh'}
+
+            erp_evolver._LAST_SELF_DEPLOY_POLL.clear()
+            with patch.dict('os.environ', {
+                'SOAI_DAVID_AUTONOMY': 'on',
+                'SOAI_GITHUB_TOKEN': 'ghp_test',
+                'SOAI_RUNNING_COMMIT': 'old_healthy_sha_000',
+            }), \
+                 patch.object(erp_evolver, '_gh_api', return_value={'sha': 'new_self_sha_281'}), \
+                 patch.object(erp_evolver, 'trigger_dafei_railway_deploy', return_value='dep-ok-281') as mock_dep, \
+                 patch.object(erp_evolver, '_query_railway_deployment_status', return_value='FAILED'), \
+                 patch.object(erp_evolver, '_auto_revert_main', return_value=('rev_sha_999', '已自动回滚 main')) as mock_rev, \
+                 patch.object(erp_evolver, '_reply_in_thread', return_value='om_ack'):
+
+                # At t=410:
+                # - DF-SELF-FAIL sees Railway status FAILED while running old_healthy_sha_000 -> auto-reverts main!
+                # - DF-SELF-OK reaches 5-min silence timeout -> merges PR & uploads tarball to Railway -> enters deploying_self!
+                merged_n = erp_evolver.process_due_upgrades(state_dir, transport=transport, now=410.0)
+                self.assertEqual(merged_n, 1)
+                mock_dep.assert_called_once_with(state_dir, 'new_self_sha_281')
+                mock_rev.assert_called_once_with('bad_sha_282', 'DF-SELF-FAIL', scope_tag='dafei-auto')
+
+                chk = erp_evolver._db_conn(state_dir)
+                st_ok = chk.execute("SELECT state, merge_sha, railway_deployment_id FROM erp_upgrades WHERE upgrade_id='DF-SELF-OK'").fetchone()
+                st_fail = chk.execute("SELECT state, error FROM erp_upgrades WHERE upgrade_id='DF-SELF-FAIL'").fetchone()
+                chk.close()
+                self.assertEqual(st_ok['state'], 'deploying_self')
+                self.assertEqual(st_ok['railway_deployment_id'], 'dep-ok-281')
+                self.assertEqual(st_fail['state'], 'reverted')
+                self.assertIn('FAILED', st_fail['error'])
+
+            # Now simulate container cutover: new container boots with SOAI_RUNNING_COMMIT == 'new_self_sha_281'!
+            with patch.dict('os.environ', {'SOAI_RUNNING_COMMIT': 'new_self_sha_281'}), \
+                 patch.object(erp_evolver, '_reply_in_thread', return_value='om_ack') as mock_ok_reply:
+                settled = erp_evolver.reconcile_self_upgrades(state_dir, transport=transport, now=490.0)
+                self.assertEqual(settled, 1)
+                chk = erp_evolver._db_conn(state_dir)
+                st_final = chk.execute("SELECT state FROM erp_upgrades WHERE upgrade_id='DF-SELF-OK'").fetchone()
+                chk.close()
+                self.assertEqual(st_final['state'], 'deployed')
+                self.assertIn('张大飞自主升级已上线并通过新容器启动自检', mock_ok_reply.call_args[0][1])
 
 
 if __name__ == '__main__':

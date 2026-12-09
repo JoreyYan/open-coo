@@ -106,6 +106,18 @@ def job_po_sync():
         _mark('po_sync', False, e)
 
 
+def job_kingdee_so_sync():
+    """金蝶销售订单 → SOAI 订单(开关 KINGDEE_SO_SYNC:off / preview / apply,默认 off)。"""
+    try:
+        from kingdee_so_sync import run
+        msg = run()
+        if msg != 'off':
+            _mark('kingdee_so_sync', '中断' not in msg, msg)
+    except Exception as e:
+        traceback.print_exc()
+        _mark('kingdee_so_sync', False, e)
+
+
 def job_ai_report():
     try:
         from dashboard_api import generate_ai_report
@@ -173,6 +185,7 @@ def start(app):
     sch.add_job(_wrap(job_sync_production), 'cron', minute='*/10', id='sync_production', max_instances=1, coalesce=True)   # 每 10 分钟(2026-09-08 起)
     sch.add_job(_wrap(job_ai_report), 'cron', hour=8, minute=0, id='ai_report')
     sch.add_job(_wrap(job_po_sync), 'cron', minute='18,48', id='po_sync')
+    sch.add_job(_wrap(job_kingdee_so_sync), 'cron', minute='25,55', id='kingdee_so_sync')   # 金蝶销售订单,开关默认关
     sch.add_job(_wrap(job_quality_patrol), 'cron', hour=8, minute=10, id='quality_patrol')
     sch.add_job(_wrap(job_quality_plan), 'cron', hour=8, minute=20, id='quality_plan')
     sch.add_job(_wrap(job_daily_tasks), 'cron', hour=8, minute=30, id='daily_tasks')

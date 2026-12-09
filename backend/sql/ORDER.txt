@@ -65,4 +65,6 @@ subitem_rename.sql
 ww_order.sql
 ww_kitting.sql
 ww_order_po.sql
+kd_sales_order_line.sql
+md_product_kingdee_code.sql
 zz_baseline_views.sql

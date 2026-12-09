@@ -94,7 +94,7 @@ Whatever an AI can call, a person can call too. Design any opening you make for 
 
 When an alert shows that the ERP has a blind spot, the assistant can write the fix itself (`dsh/erp_evolver.py`): it edits a copy in an isolated sandbox, the change must pass hard gates, it opens a pull request and posts it in the company group. After five quiet minutes it merges, waits for the deploy, probes the live ERP, and reverts on its own if the probe fails. Any colleague can reply "pause", "cancel" or ask for a change.
 
-The gates are code, not instructions: editable paths are whitelisted; authentication, roles, identity, the upgrade code itself and the runtime cannot be touched; destructive SQL and accounting-system write calls are rejected; secret files are skipped; Python and JavaScript must compile. And it only runs when the company has switched autonomy on.
+The gates are code, not instructions: editable paths are whitelisted; authentication, roles, identity, deployment configs, its own upgrade and release code, and the code-execution runtime cannot be touched; destructive SQL and accounting-system write calls are rejected; secret files are skipped; Python and JavaScript must compile. And it only runs when the company has switched autonomy on.
 
 Between 5 and 9 December 2026 it merged five such changes, all new quality-patrol checks. One of them taught the patrol to tell measurement glitches from bad product after a day of test failures with negative and open-circuit readings. On the line, the cause turned out to be a faulty test fixture.
 

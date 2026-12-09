@@ -58,9 +58,9 @@ This is not hypothetical. Between 5 and 9 December 2026 it merged five changes t
 
 The fence it works inside, in `dsh/erp_evolver.py`:
 
-- only `backend/`, `frontend/`, `docs/`, `coo/` and `dsh/skills/` can be edited;
-- authentication, roles, identity, its own upgrade code and its runtime are off limits;
-- no `DROP`, `TRUNCATE`, unscoped `DELETE`, or ERP write calls to the accounting system;
+- it can edit the ERP (`backend/`, `frontend/`, `docs/`, `tools/`) and its own tools and skills (`coo/`, `dsh/`); a change to its own code goes out as a new release of the assistant;
+- off limits: authentication and roles, identity and policy, deployment and site configs, its own upgrade, transport and release code, the gateway and code-execution runtime, and the open-source and deploy tooling;
+- no `DROP`, `TRUNCATE`, unscoped `DELETE`, or write calls to the accounting system (Kingdee);
 - no secret files; Python and JavaScript must compile;
 - it only runs when the company has switched its autonomy on.
 

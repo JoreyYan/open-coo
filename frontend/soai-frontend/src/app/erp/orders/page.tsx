@@ -249,6 +249,7 @@ export default function OrdersPage() {
                       <th className="text-left py-2 px-3 font-medium">约定交期</th>
                       <th className="text-center py-2 px-3 font-medium">原件</th>
                       <th className="text-center py-2 px-3 font-medium">状态</th>
+                      <th className="text-center py-2 px-3 font-medium">操作</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -290,6 +291,11 @@ export default function OrdersPage() {
                           <Badge variant={o.finished === '订单完结' ? 'secondary' : 'default'} className="text-[10px]">
                             {o.finished === '订单完结' ? '完结' : o.status || '—'}
                           </Badge>
+                        </td>
+                        <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                          <Button asChild variant="outline" size="sm">
+                            <Link href={`/erp/orders/${encodeURIComponent(o.record_id)}/edit`}>修改订单</Link>
+                          </Button>
                         </td>
                       </tr>
                     ))}

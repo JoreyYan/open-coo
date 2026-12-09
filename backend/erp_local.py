@@ -539,7 +539,11 @@ class Engine:
         ctx = self.context()
         return [self.record(t, self.store.row(table_id, row['record_id']), ctx) for row in rows]
 
-    def update(self, table_id, record_id, fields):
+    def update(self, table_id, record_id, fields, *, expected_version=None):
+        if expected_version is not None:
+            return A.apply(self, 'update', (table_id, [(record_id, fields)]),
+                           make_id=_new_record_id, actor=APP_USER,
+                           expected_versions={record_id: expected_version})[0]
         return self.update_many(table_id, [(record_id, fields)])[0]
 
     def update_many(self, table_id, items):

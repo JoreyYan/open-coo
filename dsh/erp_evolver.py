@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Isolated ERP code sandbox, hard safety gates, main-group confirmation, and auto-merge/rollback."""
+"""Isolated ERP & Dafei (COO/DSH) code sandbox, hard safety gates, main-group confirmation, self-deploy, and auto-rollback."""
 from __future__ import annotations
 import dsh_config  # 本公司配置(值在 coo/site_config.json)
 import base64
 import hashlib
+import io
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -12,6 +13,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import tarfile
 import threading
 import time
 from uuid import uuid4
@@ -21,13 +23,25 @@ import erp
 import feishu
 from david_identity import autonomy_enabled
 
-ALLOWED_PREFIXES = ('backend/', 'frontend/', 'docs/', 'coo/', 'dsh/skills/')
+ALLOWED_PREFIXES = ('backend/', 'frontend/', 'docs/', 'coo/', 'dsh/', 'tools/')
 FORBIDDEN_EXACT_OR_PREFIX = (
-    '.git', '.github', '.env', 'coo/Dockerfile', 'coo/Procfile', 'coo/railway.json',
+    '.git', '.github', '.env',
+    'coo/Dockerfile', 'coo/Procfile', 'coo/railway.json',
+    'coo/site_config.json', 'backend/site_config.json', 'frontend/soai-frontend/site_config.json',
     'backend/auth_gate.py', 'backend/role_api.py',
     'coo/identity.py', 'coo/policy.py', 'coo/kingdee_tools.py',
-    'dsh/production.py', 'dsh/transport.py', 'dsh/worker.py', 'dsh/erp_evolver.py',
-    'dsh/runtime/',
+    'dsh/production.py', 'dsh/transport.py', 'dsh/erp_evolver.py',
+    'dsh/infra_mcp_hub.py', 'dsh/package_release.py', 'dsh/release.json',
+    'dsh/runtime/business.mjs', 'dsh/runtime/production-gateway.mjs',
+    'dsh/runtime/gateway.mjs', 'dsh/runtime/python-exec.mjs',
+    'dsh/node_modules/', 'dsh/.sandbox', 'dsh/.venv-dsh/', 'dsh/acceptance/',
+    'tools/opensource/', 'tools/deploy/',
+)
+READ_FORBIDDEN_EXACT_OR_PREFIX = (
+    '.git', '.env',
+    'coo/site_config.json', 'backend/site_config.json', 'frontend/soai-frontend/site_config.json',
+    'dsh/node_modules/', 'dsh/.sandbox', 'dsh/.venv-dsh/',
+    'tools/opensource/private_terms.json',
 )
 DESTRUCTIVE_RE = re.compile(
     r'(?:\bDROP\s+(?:TABLE|COLUMN|SCHEMA|DATABASE|INDEX)\b|'
@@ -37,7 +51,15 @@ DESTRUCTIVE_RE = re.compile(
     r'/kapi/v2/[^\s"\']*/(?:save|submit|audit|unAudit|delete)\b)',
     re.IGNORECASE,
 )
-SECRET_FILE_RE = re.compile(r'(?:^|/)\.env(?:\.|$)|secret|credential|private_key|\.pem$|\.key$', re.IGNORECASE)
+SECRET_EXFIL_RE = re.compile(
+    r'(?:SOAI_GITHUB_TOKEN|SOAI_RAILWAY_TOKEN|SOAI_SUPABASE_PAT|SOAI_VERCEL_TOKEN|'
+    r'SUPABASE_SERVICE_ROLE_KEY|FEISHU_APP_SECRET|KINGDEE_CLIENT_SECRET)',
+)
+SECRET_FILE_RE = re.compile(
+    r'(?:^|/)\.env(?:\.|$)|secret|credential|private_key|site_config\.json$|private_terms\.json$|\.pem$|\.key$|\.sqlite',
+    re.IGNORECASE,
+)
+_LAST_SELF_DEPLOY_POLL: dict[str, float] = {}
 
 _APPROVE_TOKEN = r'(?:同意(?:升级|上线)?|批准(?:升级|上线)?|确认(?:升级|上线)?|可以(?:升级|上线|升|上)?|行|好的?|没问题|通过|上吧|升吧|升级吧?|上线吧?|合并吧?|允许升级|ok|lgtm)'
 _APPROVE_SHORT_RE = re.compile(
@@ -91,10 +113,27 @@ def _db_conn(state_dir=None):
         CREATE INDEX IF NOT EXISTS erp_upgrades_msg ON erp_upgrades(confirm_message_id);
     ''')
     cols = {r['name'] for r in db.execute('PRAGMA table_info(erp_upgrades)')}
-    if 'auto_merge_after' not in cols:
-        db.execute('ALTER TABLE erp_upgrades ADD COLUMN auto_merge_after REAL')
-        db.commit()
+    for col_name, col_ddl in (
+        ('auto_merge_after', 'REAL'),
+        ('target_scope', "TEXT NOT NULL DEFAULT 'erp'"),
+        ('railway_deployment_id', 'TEXT'),
+        ('gap_id', 'INTEGER'),
+    ):
+        if col_name not in cols:
+            db.execute(f'ALTER TABLE erp_upgrades ADD COLUMN {col_name} {col_ddl}')
+    db.commit()
     return db
+
+
+def classify_target_scope(touched: list[str]) -> str:
+    """Classify an upgrade into 'dafei' (coo/ or dsh/), 'erp' (backend/, frontend/, docs/, tools/), or 'both'."""
+    has_dafei = any(p.startswith(('dsh/', 'coo/')) for p in touched)
+    has_erp = any(p.startswith(('backend/', 'frontend/', 'tools/')) for p in touched)
+    if has_dafei and has_erp:
+        return 'both'
+    if has_dafei:
+        return 'dafei'
+    return 'erp'
 
 
 def _github_repo():
@@ -140,7 +179,7 @@ def classify_upgrade_reply(text):
     return 'revise'
 
 
-def normalize_rel_path(raw_path):
+def normalize_rel_path(raw_path, *, for_read: bool = False):
     """Enforce relative POSIX repo paths within allowed directories and outside protected gates."""
     s = str(raw_path or '').strip().replace('\\', '/').lstrip('/')
     if not s or '..' in s.split('/'):
@@ -149,24 +188,32 @@ def normalize_rel_path(raw_path):
     if norm.startswith('../') or norm == '.' or SECRET_FILE_RE.search(norm):
         raise ValueError(f'禁止访问敏感或越界路径：{norm}')
     if not any(norm.startswith(prefix) for prefix in ALLOWED_PREFIXES):
-        raise ValueError(f'路径不在允许修改范围内（仅允许 {ALLOWED_PREFIXES}）：{norm}')
-    for bad in FORBIDDEN_EXACT_OR_PREFIX:
+        raise ValueError(f'路径不在允许范围内（仅允许 {ALLOWED_PREFIXES}）：{norm}')
+    forbidden_list = READ_FORBIDDEN_EXACT_OR_PREFIX if for_read else FORBIDDEN_EXACT_OR_PREFIX
+    for bad in forbidden_list:
         if norm == bad or norm.startswith(bad.rstrip('/') + '/'):
-            raise ValueError(f'安全门禁拦截：禁止修改受保护核心文件 {norm}')
+            raise ValueError(f'安全门禁拦截：禁止{"读取" if for_read else "修改"}受保护核心文件 {norm}')
     return norm
 
 
+def _assert_snippet_safe(path: str, text: str):
+    if DESTRUCTIVE_RE.search(text):
+        raise ValueError(f'安全门禁拦截：{path} 包含破坏性数据库或受限实账写入语句')
+    if path.startswith(('dsh/', 'coo/')) and SECRET_EXFIL_RE.search(text):
+        raise ValueError(f'安全门禁拦截：{path} 禁止直接读取或引用底层高敏凭据变量')
+
+
 def validate_upgrade_changes(changes):
-    """Validate structural, path, size, and non-destructive SQL invariants before touching git."""
+    """Validate structural, path, size, and non-destructive SQL/secret invariants before touching git."""
     if not isinstance(changes, list) or not (1 <= len(changes) <= 8):
-        raise ValueError('单次 ERP 升级须包含 1~8 个文件变更')
+        raise ValueError('单次自主升级须包含 1~8 个文件变更')
     total_chars = 0
     normalized = []
     seen_paths = set()
     for item in changes:
         if not isinstance(item, dict):
             raise ValueError('changes 每项必须是对象')
-        path = normalize_rel_path(item.get('path'))
+        path = normalize_rel_path(item.get('path'), for_read=False)
         if path in seen_paths:
             raise ValueError(f'同一文件请合并为一处修改：{path}')
         seen_paths.add(path)
@@ -177,8 +224,7 @@ def validate_upgrade_changes(changes):
             content = str(item.get('content') or '')
             if not content.strip():
                 raise ValueError(f'新建文件内容不能为空：{path}')
-            if DESTRUCTIVE_RE.search(content):
-                raise ValueError(f'安全门禁拦截：{path} 包含破坏性数据库或受限实账写入语句')
+            _assert_snippet_safe(path, content)
             total_chars += len(content)
             normalized.append({'path': path, 'mode': 'create', 'content': content, 'overwrite': bool(item.get('overwrite'))})
         else:
@@ -195,8 +241,7 @@ def validate_upgrade_changes(changes):
                     raise ValueError(f'{path} 的替换缺少非空 target 原文')
                 if target == replacement:
                     raise ValueError(f'{path} 的 target 与 replacement 相同')
-                if DESTRUCTIVE_RE.search(replacement):
-                    raise ValueError(f'安全门禁拦截：{path} 包含破坏性数据库或受限实账写入语句')
+                _assert_snippet_safe(path, replacement)
                 total_chars += len(replacement)
                 clean_edits.append({'target': target, 'replacement': replacement})
             normalized.append({'path': path, 'mode': 'edit', 'edits': clean_edits})
@@ -219,6 +264,15 @@ def _git(args, cwd, token='', timeout=120):
     return proc.stdout
 
 
+def _git_bytes(args, cwd, timeout=60) -> bytes:
+    env = {**os.environ, 'GIT_TERMINAL_PROMPT': '0'}
+    proc = subprocess.run(['git', *args], cwd=str(cwd), env=env, capture_output=True, timeout=timeout)
+    if proc.returncode != 0:
+        err = (proc.stderr or b'').decode('utf-8', errors='replace').strip()
+        raise RuntimeError(f"git {' '.join(args[:3])} 失败: {err[:400]}")
+    return proc.stdout
+
+
 def _ensure_repo(sandbox_root, repo_slug, token=''):
     repo_dir = Path(sandbox_root) / 'repo'
     url = f'https://github.com/{repo_slug}.git'
@@ -237,7 +291,7 @@ def _local_fallback_root():
 
 
 def inspect_code(args):
-    """Read or search ERP/COO repository files safely inside allowed directories."""
+    """Read or search ERP / Dafei (coo + dsh) repository files safely inside allowed directories."""
     action = str(args.get('action') or 'read').strip().lower()
     token = _github_token()
     try:
@@ -246,7 +300,7 @@ def inspect_code(args):
         repo_dir = _local_fallback_root()
 
     if action == 'tree':
-        prefix = str(args.get('path') or 'backend').strip().replace('\\', '/').strip('/')
+        prefix = str(args.get('path') or 'dsh').strip().replace('\\', '/').strip('/')
         if not any((prefix + '/').startswith(p) or p.startswith(prefix + '/') for p in ALLOWED_PREFIXES):
             raise ValueError(f'仅允许浏览 {ALLOWED_PREFIXES}')
         base = (repo_dir / prefix).resolve()
@@ -254,9 +308,9 @@ def inspect_code(args):
             return {'ok': True, 'path': prefix, 'files': []}
         files = []
         for p in sorted(base.rglob('*')):
-            if p.is_file() and 'node_modules' not in p.parts and '__pycache__' not in p.parts and '.next' not in p.parts:
+            if p.is_file() and not any(part in ('node_modules', '__pycache__', '.next', '.git', '.venv-dsh') for part in p.parts):
                 rel = p.relative_to(repo_dir).as_posix()
-                if not SECRET_FILE_RE.search(rel):
+                if not SECRET_FILE_RE.search(rel) and not any(rel == bad or rel.startswith(bad.rstrip('/') + '/') for bad in READ_FORBIDDEN_EXACT_OR_PREFIX):
                     files.append(rel)
                     if len(files) >= 250:
                         break
@@ -266,7 +320,9 @@ def inspect_code(args):
         pattern = str(args.get('pattern') or '').strip()
         if not pattern or len(pattern) > 120:
             raise ValueError('search 需要提供 1~120 字符的 pattern')
-        scope = str(args.get('path') or 'backend').strip().replace('\\', '/').strip('/')
+        scope = str(args.get('path') or 'dsh').strip().replace('\\', '/').strip('/')
+        if not any((scope + '/').startswith(p) or p.startswith(scope + '/') for p in ALLOWED_PREFIXES):
+            raise ValueError(f'仅允许检索 {ALLOWED_PREFIXES}')
         base = (repo_dir / scope).resolve()
         if not base.exists():
             return {'ok': True, 'matches': []}
@@ -275,10 +331,10 @@ def inspect_code(args):
         for p in sorted(base.rglob('*')):
             if not p.is_file() or p.suffix not in ('.py', '.ts', '.tsx', '.js', '.mjs', '.md', '.sql'):
                 continue
-            if any(part in ('node_modules', '__pycache__', '.next', '.git') for part in p.parts):
+            if any(part in ('node_modules', '__pycache__', '.next', '.git', '.venv-dsh') for part in p.parts):
                 continue
             rel = p.relative_to(repo_dir).as_posix()
-            if SECRET_FILE_RE.search(rel):
+            if SECRET_FILE_RE.search(rel) or any(rel == bad or rel.startswith(bad.rstrip('/') + '/') for bad in READ_FORBIDDEN_EXACT_OR_PREFIX):
                 continue
             try:
                 lines = p.read_text(encoding='utf-8', errors='replace').splitlines()
@@ -292,7 +348,7 @@ def inspect_code(args):
         return {'ok': True, 'matches': matches}
 
     if action == 'read':
-        rel = normalize_rel_path(args.get('path'))
+        rel = normalize_rel_path(args.get('path'), for_read=True)
         target = (repo_dir / rel).resolve()
         if not target.is_file():
             raise ValueError(f'文件不存在：{rel}')
@@ -300,13 +356,22 @@ def inspect_code(args):
         start = max(1, int(args.get('start_line') or 1))
         end = min(len(lines), int(args.get('end_line') or (start + 199)))
         snippet = '\n'.join(f'{i}: {lines[i - 1]}' for i in range(start, end + 1))
-        return {'ok': True, 'path': rel, 'total_lines': len(lines), 'start_line': start, 'end_line': end, 'content': snippet[:40000]}
+        protected_edit = any(rel == bad or rel.startswith(bad.rstrip('/') + '/') for bad in FORBIDDEN_EXACT_OR_PREFIX)
+        return {
+            'ok': True,
+            'path': rel,
+            'read_only_protected': protected_edit,
+            'total_lines': len(lines),
+            'start_line': start,
+            'end_line': end,
+            'content': snippet[:40000],
+        }
 
     raise ValueError('action 仅支持 tree / search / read')
 
 
 def apply_and_verify_worktree(worktree_dir: Path, validated_changes: list[dict]) -> list[str]:
-    """Apply validated changes inside an isolated directory and run compile/syntax checks."""
+    """Apply validated changes inside an isolated directory and run compile/syntax/hygiene checks."""
     touched = []
     for item in validated_changes:
         rel = item['path']
@@ -342,6 +407,24 @@ def apply_and_verify_worktree(worktree_dir: Path, validated_changes: list[dict])
         if proc.returncode != 0:
             raise ValueError(f'JS 语法门禁未通过：{(proc.stderr or proc.stdout)[:800]}')
 
+    # Gate 4: Open-source sensitive-term & shape hygiene check on non-redacted source files
+    scan_py = worktree_dir / 'tools' / 'opensource' / 'scan.py'
+    non_redacted = [Path(r) for r in touched if not r.startswith(('dsh/skills/', 'backend/sql/', 'docs/', 'tools/'))]
+    if scan_py.is_file() and non_redacted:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('_soai_os_scan', str(scan_py))
+        if spec and spec.loader:
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            terms = mod.load_private_terms(worktree_dir / 'tools' / 'opensource' / 'private_terms.json')
+            rules = mod.compile_rules(terms)
+            hits = mod.scan_files(non_redacted, worktree_dir, rules)
+            if hits:
+                raise ValueError(
+                    '开源脱敏门禁拦截（源码中请通过 dsh_config / site_config 读取或参数化，勿硬编码飞书 ID / 私有名称；技能提示词可写进 dsh/skills/**）：\n'
+                    + mod.detail(hits)[:500]
+                )
+
     return touched
 
 
@@ -364,31 +447,55 @@ def _gh_api(method, path, token, payload=None):
     return data
 
 
-def _format_upgrade_post(upgrade_id, pr_number, pr_url, title, reason, impact_summary, touched, delay_sec=300):
+def _format_upgrade_post(upgrade_id, pr_number, pr_url, title, reason, impact_summary, touched, delay_sec=300, target_scope='erp'):
     files_str = '、'.join(f'`{f}`' for f in touched[:6]) + (' 等' if len(touched) > 6 else '')
     mins = max(1, round(delay_sec / 60))
+    if target_scope == 'dafei':
+        header = f"**【张大飞自身进化待升级 · #{pr_number}】**"
+        rollout_note = (
+            f"⏱️ **公示 {mins} 分钟无异议将自动合并并打包重部署张大飞服务**（新实例启动后自动执行运行态自检；若构建或启动失败，线上保留原健康实例并自动回滚代码）。"
+        )
+    elif target_scope == 'both':
+        header = f"**【张大飞 + ERP 协同进化待升级 · #{pr_number}】**"
+        rollout_note = (
+            f"⏱️ **公示 {mins} 分钟无异议将自动合并并同步升级张大飞与 ERP 服务**（上线后双端自动探活自检，异常自动回滚）。"
+        )
+    else:
+        header = f"**【ERP 自主改进待升级 · #{pr_number}】**"
+        rollout_note = (
+            f"⏱️ **公示 {mins} 分钟无异议将自动合并上线**（上线后自动做线上健康探活，异常自动回滚）。"
+        )
     return (
-        f"**【ERP 自主改进待升级 · #{pr_number}】**\n"
+        f"{header}\n"
         f"- **升级单号**：`{upgrade_id}`\n"
         f"- **改进内容**：{title}\n"
         f"- **触发原因**：{reason}\n"
         f"- **变更文件**：{files_str}\n"
         f"- **隔离与影响评估**：{impact_summary}（已通过沙盒安全门禁与语法自检）\n"
         f"- **代码变更 PR**：{pr_url}\n\n"
-        f"⏱️ **公示 {mins} 分钟无异议将自动合并上线**（上线后自动做线上健康探活，异常自动回滚）。\n"
+        f"{rollout_note}\n"
         f"💬 如需**立即上线**请引用回复「`同意升级`」；如需**暂停/取消/修改**，请在 {mins} 分钟内直接引用本条回复「`暂停`」、「`取消升级`」或具体修改意见。"
     )
+
+
+def _commit_and_pr_prefix(target_scope: str) -> tuple[str, str]:
+    if target_scope == 'dafei':
+        return 'feat(dafei-auto)', '[张大飞自主进化]'
+    if target_scope == 'both':
+        return 'feat(co-evolve)', '[张大飞+ERP协同进化]'
+    return 'feat(erp-auto)', '[COO自主改进]'
 
 
 def propose_upgrade(args, state_dir=None):
     """Build, verify, push branch, open GitHub PR, and post confirmation card in MAIN_CHAT_ID."""
     if not autonomy_enabled():
-        raise ValueError('David 自主授权未开启，不能发起 ERP 自动升级')
+        raise ValueError('David 自主授权未开启，不能发起自动升级')
     title = str(args.get('title') or '').strip()
     reason = str(args.get('reason') or '').strip()
     impact = str(args.get('impact_summary') or '').strip()
+    gap_id = int(args['gap_id']) if args.get('gap_id') is not None and str(args.get('gap_id')).isdigit() else None
     if len(title) < 5 or len(reason) < 8 or len(impact) < 6:
-        raise ValueError('title、reason、impact_summary 均需填写具体业务原因与影响范围评估')
+        raise ValueError('title、reason、impact_summary 均需填写具体问题原因与影响范围评估')
     validated = validate_upgrade_changes(args.get('changes'))
 
     token = _github_token()
@@ -399,7 +506,9 @@ def propose_upgrade(args, state_dir=None):
     if not chat_id:
         raise RuntimeError('未配置飞书主群 MAIN_CHAT_ID')
 
-    upgrade_id = str(args.get('upgrade_id') or '').strip() or ('UPG-' + time.strftime('%Y%m%d') + '-' + uuid4().hex[:6].upper())
+    tentative_scope = classify_target_scope([c['path'] for c in validated])
+    id_prefix = 'DF-' if tentative_scope == 'dafei' else 'UPG-'
+    upgrade_id = str(args.get('upgrade_id') or '').strip() or (id_prefix + time.strftime('%Y%m%d') + '-' + uuid4().hex[:6].upper())
     slug = re.sub(r'[^a-z0-9]+', '-', upgrade_id.lower()).strip('-')
     branch = f'david/{slug}'
 
@@ -415,13 +524,15 @@ def propose_upgrade(args, state_dir=None):
         _git(['worktree', 'prune'], cwd=repo_dir)
         _git(['worktree', 'add', '--detach', str(wt_dir), 'origin/main'], cwd=repo_dir)
         touched = apply_and_verify_worktree(wt_dir, validated)
+        target_scope = classify_target_scope(touched)
+        commit_prefix, pr_prefix = _commit_and_pr_prefix(target_scope)
         _git(['config', 'user.name', 'David Zhang (SOAI COO)'], cwd=wt_dir)
         _git(['config', 'user.email', dsh_config.get('SOAI_ERP_SERVICE_EMAIL')], cwd=wt_dir)
         _git(['add', '--', *touched], cwd=wt_dir)
         status_out = _git(['status', '--porcelain'], cwd=wt_dir).strip()
         if not status_out:
             raise ValueError('变更应用后无实际文件差异')
-        _git(['commit', '-m', f'feat(erp-auto): {title} [{upgrade_id}]'], cwd=wt_dir)
+        _git(['commit', '-m', f'{commit_prefix}: {title} [{upgrade_id}]'], cwd=wt_dir)
         head_sha = _git(['rev-parse', 'HEAD'], cwd=wt_dir).strip()
         _git(['push', '--force', 'origin', f'HEAD:refs/heads/{branch}'], cwd=wt_dir, token=token, timeout=120)
     finally:
@@ -434,19 +545,21 @@ def propose_upgrade(args, state_dir=None):
     db = _db_conn(base)
     try:
         existing = db.execute('SELECT * FROM erp_upgrades WHERE upgrade_id=?', (upgrade_id,)).fetchone()
+        scope_label = '张大飞自身能力进化' if target_scope == 'dafei' else ('张大飞 + ERP 协同进化' if target_scope == 'both' else 'ERP 业务系统改进')
         pr_body = (
+            f"### 升级类型\n`{scope_label}` (`{target_scope}`)\n\n"
             f"### 触发原因\n{reason}\n\n"
             f"### 变更文件\n" + '\n'.join(f'- `{f}`' for f in touched) + "\n\n"
             f"### 变更影响与隔离声明\n{impact}\n\n"
-            f"*由 AI COO 张大飞沙盒自动生成并验证 (`{upgrade_id}`)，待飞书主群同事回复确认后合并。*"
+            f"*由 AI COO 张大飞沙盒自动生成并验证 (`{upgrade_id}`)，飞书主群公示无异议后自动合并且上线自检。*"
         )
         if existing and existing['pr_number']:
             pr_number = int(existing['pr_number'])
-            pr = _gh_api('PATCH', f'/pulls/{pr_number}', token, {'title': f'[COO自主改进] {title}', 'body': pr_body})
+            pr = _gh_api('PATCH', f'/pulls/{pr_number}', token, {'title': f'{pr_prefix} {title}', 'body': pr_body})
             pr_url = pr.get('html_url') or existing['pr_url']
         else:
             pr = _gh_api('POST', '/pulls', token, {
-                'title': f'[COO自主改进] {title}',
+                'title': f'{pr_prefix} {title}',
                 'head': branch,
                 'base': 'main',
                 'body': pr_body,
@@ -455,7 +568,10 @@ def propose_upgrade(args, state_dir=None):
             pr_url = pr['html_url']
 
         delay_sec = _auto_merge_delay_sec()
-        post_md = _format_upgrade_post(upgrade_id, pr_number, pr_url, title, reason, impact, touched, delay_sec=delay_sec)
+        post_md = _format_upgrade_post(
+            upgrade_id, pr_number, pr_url, title, reason, impact, touched,
+            delay_sec=delay_sec, target_scope=target_scope,
+        )
         body = {
             'receive_id': chat_id,
             'msg_type': 'post',
@@ -479,19 +595,21 @@ def propose_upgrade(args, state_dir=None):
         auto_after = now + delay_sec
         with db:
             db.execute('''
-                INSERT INTO erp_upgrades(upgrade_id,pr_number,pr_url,branch,head_sha,title,reason,impact_summary,files_json,chat_id,confirm_message_id,state,created_at,updated_at,auto_merge_after)
-                VALUES(?,?,?,?,?,?,?,?,?,?,?,'awaiting_reply',?,?,?)
+                INSERT INTO erp_upgrades(upgrade_id,pr_number,pr_url,branch,head_sha,title,reason,impact_summary,files_json,chat_id,confirm_message_id,state,created_at,updated_at,auto_merge_after,target_scope,gap_id)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,'awaiting_reply',?,?,?,?,?)
                 ON CONFLICT(upgrade_id) DO UPDATE SET
                     pr_number=excluded.pr_number, pr_url=excluded.pr_url, branch=excluded.branch,
                     head_sha=excluded.head_sha, title=excluded.title, reason=excluded.reason,
                     impact_summary=excluded.impact_summary, files_json=excluded.files_json,
                     confirm_message_id=excluded.confirm_message_id, state='awaiting_reply',
-                    error=NULL, updated_at=excluded.updated_at, auto_merge_after=excluded.auto_merge_after
+                    error=NULL, updated_at=excluded.updated_at, auto_merge_after=excluded.auto_merge_after,
+                    target_scope=excluded.target_scope, gap_id=COALESCE(excluded.gap_id, erp_upgrades.gap_id)
             ''', (upgrade_id, pr_number, pr_url, branch, head_sha, title, reason, impact,
-                  json.dumps(touched, ensure_ascii=False), chat_id, confirm_mid, now, now, auto_after))
+                  json.dumps(touched, ensure_ascii=False), chat_id, confirm_mid, now, now, auto_after, target_scope, gap_id))
         return {
             'ok': True,
             'upgrade_id': upgrade_id,
+            'target_scope': target_scope,
             'pr_number': pr_number,
             'pr_url': pr_url,
             'branch': branch,
@@ -524,8 +642,154 @@ def _reply_in_thread(message_id, text, dedup_key):
     return (resp.json().get('data') or {}).get('message_id')
 
 
+def _railway_coo_target() -> tuple[str, str, str, str]:
+    token = (os.getenv('SOAI_RAILWAY_TOKEN') or '').strip()
+    project_id = (os.getenv('SOAI_RAILWAY_PROJECT_ID') or dsh_config.default('SOAI_RAILWAY_PROJECT_ID')).strip()
+    env_id = (os.getenv('SOAI_RAILWAY_ENV_ID') or dsh_config.default('SOAI_RAILWAY_ENV_ID')).strip()
+    services = json.loads(dsh_config.default('SOAI_RAILWAY_SERVICES') or '{}')
+    service_id = (os.getenv('SOAI_RAILWAY_COO_SERVICE_ID') or services.get('soai-coo') or services.get('coo') or '').strip()
+    if not token or not project_id or not env_id or not service_id:
+        raise RuntimeError('未配齐 SOAI_RAILWAY_TOKEN 或 soai-coo 服务部署标识，无法自动触发张大飞自身重部署')
+    return token, project_id, env_id, service_id
+
+
+def build_dafei_release_tarball(repo_dir: Path, revision: str) -> tuple[bytes, dict]:
+    """Package committed coo/ + dsh/ + .dockerignore from revision into an in-memory .tar.gz matching package_release.py."""
+    commit = _git(['rev-parse', '--verify', '--end-of-options', f'{revision}^{{commit}}'], cwd=repo_dir).strip()
+    tree = _git(['rev-parse', f'{commit}^{{tree}}'], cwd=repo_dir).strip()
+    names = [n.strip() for n in _git(['ls-tree', '-r', '--name-only', commit, '--', 'coo', 'dsh', '.dockerignore'], cwd=repo_dir).splitlines() if n.strip()]
+    if not names:
+        raise ValueError(f'提交 {commit[:8]} 中未找到 coo/ 或 dsh/ 发布文件')
+
+    coo_railway_bytes = None
+    buf = io.BytesIO()
+
+    def _add_bytes(tar: tarfile.TarFile, arcname: str, data: bytes):
+        info = tarfile.TarInfo(name=arcname)
+        info.size = len(data)
+        info.mtime = 1700000000
+        info.mode = 0o755 if arcname.endswith('.sh') else 0o644
+        tar.addfile(info, io.BytesIO(data))
+
+    with tarfile.open(fileobj=buf, mode='w:gz') as tar:
+        for name in names:
+            parts = PurePosixPath(name).parts
+            if any(p.startswith(('.env', '.sandbox')) or p in ('node_modules', '__pycache__', '.venv-dsh') for p in parts):
+                raise ValueError('Private or generated source cannot enter a release: ' + name)
+            if name == 'dsh/release.json':
+                continue
+            blob = _git_bytes(['show', f'{commit}:{name}'], cwd=repo_dir)
+            if name == 'coo/railway.json':
+                coo_railway_bytes = blob
+            _add_bytes(tar, name, blob)
+
+        if not coo_railway_bytes:
+            raise ValueError('coo/railway.json missing from committed tree')
+        cfg = json.loads(coo_railway_bytes.decode('utf-8'))
+        if (cfg.get('build') or {}).get('dockerfilePath') != 'coo/Dockerfile':
+            raise ValueError('Release contains the wrong service configuration')
+        _add_bytes(tar, 'railway.json', coo_railway_bytes)
+
+        manifest = {'source_commit': commit, 'source_tree': tree, 'distribution': 'coo-and-dsh-only'}
+        _add_bytes(tar, 'dsh/release.json', (json.dumps(manifest, indent=2) + '\n').encode('utf-8'))
+
+    return buf.getvalue(), {**manifest, 'source_files': len(names)}
+
+
+def trigger_dafei_railway_deploy(state_dir: Path, merge_sha: str) -> str:
+    """Fetch merge_sha into sandbox git repo, build clean coo+dsh tarball, and upload to Railway soai-coo."""
+    rw_token, project_id, env_id, service_id = _railway_coo_target()
+    gh_token = _github_token()
+    repo_dir = _ensure_repo(Path(state_dir) / 'erp-sandbox', _github_repo(), token=gh_token)
+    try:
+        _git(['rev-parse', '--verify', f'{merge_sha}^{{commit}}'], cwd=repo_dir)
+    except Exception:
+        _git(['fetch', '--depth', '30', 'origin', 'main'], cwd=repo_dir, token=gh_token, timeout=120)
+
+    tar_bytes, _manifest = build_dafei_release_tarball(repo_dir, merge_sha)
+    resp = requests.post(
+        f'https://backboard.railway.com/project/{project_id}/environment/{env_id}/up?serviceId={service_id}',
+        headers={'Authorization': f'Bearer {rw_token}', 'Content-Type': 'application/gzip'},
+        data=tar_bytes,
+        timeout=120,
+    )
+    data = resp.json() if resp.content else {}
+    if resp.status_code >= 300:
+        raise RuntimeError(f'Railway 打包上传 HTTP {resp.status_code}: {str(data)[:240]}')
+    dep_id = str(data.get('deploymentId') or '').strip()
+    if not dep_id:
+        raise RuntimeError(f'Railway 未返回 deploymentId: {str(data)[:240]}')
+    return dep_id
+
+
+def current_running_commit() -> str:
+    """Return the source_commit embedded in dsh/release.json of the currently running soai-coo container."""
+    override = (os.getenv('SOAI_RUNNING_COMMIT') or '').strip()
+    if override:
+        return override
+    rel_file = Path(__file__).resolve().parent / 'release.json'
+    if not rel_file.is_file():
+        return ''
+    try:
+        return str((json.loads(rel_file.read_text(encoding='utf-8')) or {}).get('source_commit') or '').strip()
+    except Exception:
+        return ''
+
+
+def _query_railway_deployment_status(deployment_id: str) -> str:
+    """Query the status of a specific soai-coo deployment via Railway GraphQL."""
+    if not deployment_id:
+        return ''
+    rw_token, project_id, env_id, service_id = _railway_coo_target()
+    q = '''
+    query($projectId: String!, $serviceId: String!, $environmentId: String!, $first: Int!) {
+      deployments(first: $first, input: {projectId: $projectId, serviceId: $serviceId, environmentId: $environmentId}) {
+        edges { node { id status } }
+      }
+    }'''
+    r = requests.post(
+        'https://backboard.railway.com/graphql/v2',
+        headers={'Authorization': f'Bearer {rw_token}', 'Content-Type': 'application/json'},
+        json={'query': q, 'variables': {'projectId': project_id, 'serviceId': service_id, 'environmentId': env_id, 'first': 8}},
+        timeout=25,
+    )
+    data = r.json() if r.content else {}
+    if r.status_code >= 300 or data.get('errors'):
+        return ''
+    edges = (((data.get('data') or {}).get('deployments') or {}).get('edges')) or []
+    for edge in edges:
+        node = edge.get('node') or {}
+        if node.get('id') == deployment_id:
+            return str(node.get('status') or '').upper()
+    return ''
+
+
+def _auto_revert_main(merge_sha: str, upgrade_id: str, scope_tag: str = 'erp-auto') -> tuple[str, str]:
+    """Create a clean revert commit on GitHub main restoring merge_sha's parent tree. Returns (revert_sha, note)."""
+    token = _github_token()
+    if not token or not merge_sha:
+        return '', '未配置 GitHub 凭据，未执行自动回滚'
+    try:
+        commit_info = _gh_api('GET', f'/git/commits/{merge_sha}', token)
+        parents = commit_info.get('parents') or []
+        if not parents:
+            return '', '未找到父提交，跳过自动回滚'
+        parent_sha = parents[0]['sha']
+        parent_commit = _gh_api('GET', f'/git/commits/{parent_sha}', token)
+        revert_commit = _gh_api('POST', '/git/commits', token, {
+            'message': f"revert({scope_tag}): auto-rollback {upgrade_id} after failed health probe",
+            'tree': parent_commit['tree']['sha'],
+            'parents': [merge_sha],
+        })
+        rev_sha = str(revert_commit.get('sha') or '')
+        _gh_api('PATCH', '/git/refs/heads/main', token, {'sha': rev_sha, 'force': False})
+        return rev_sha, f"已自动回滚 main 至前一健康快照 `{rev_sha[:8]}`"
+    except Exception as rev_err:
+        return '', f"自动回滚未完成请人工检查：{str(rev_err)[:160]}"
+
+
 def _post_deploy_guard(upgrade_row, merge_sha, state_dir=None):
-    """Wait ~110s for Railway rollout, probe ERP health, and auto-revert if 5xx occurs."""
+    """Wait ~110s for Railway ERP rollout, probe ERP health, and auto-revert if 5xx occurs."""
     time.sleep(int(os.getenv('SOAI_UPGRADE_PROBE_DELAY_SEC', '110')))
     healthy = False
     last_err = ''
@@ -556,26 +820,8 @@ def _post_deploy_guard(upgrade_row, merge_sha, state_dir=None):
                 pass
             return
 
-        # Unhealthy after merge -> attempt automatic revert on main
-        token = _github_token()
-        revert_note = f'探活异常（{last_err[:160]}）'
-        if token and merge_sha:
-            try:
-                commit_info = _gh_api('GET', f'/git/commits/{merge_sha}', token)
-                parents = commit_info.get('parents') or []
-                if parents:
-                    parent_sha = parents[0]['sha']
-                    parent_commit = _gh_api('GET', f'/git/commits/{parent_sha}', token)
-                    revert_commit = _gh_api('POST', '/git/commits', token, {
-                        'message': f"revert(erp-auto): auto-rollback {upgrade_row['upgrade_id']} after failed health probe",
-                        'tree': parent_commit['tree']['sha'],
-                        'parents': [merge_sha],
-                    })
-                    _gh_api('PATCH', '/git/refs/heads/main', token, {'sha': revert_commit['sha'], 'force': False})
-                    revert_note += f"，已自动回滚 main 至前一健康快照 `{revert_commit['sha'][:8]}`"
-            except Exception as rev_err:
-                revert_note += f"，自动回滚未完成请人工检查：{str(rev_err)[:160]}"
-
+        _rev_sha, rev_msg = _auto_revert_main(merge_sha, upgrade_row['upgrade_id'], scope_tag='erp-auto')
+        revert_note = f'探活异常（{last_err[:160]}），{rev_msg}'
         with db:
             db.execute("UPDATE erp_upgrades SET state='reverted', error=?, updated_at=? WHERE upgrade_id=?",
                        (revert_note, time.time(), upgrade_row['upgrade_id']))
@@ -591,16 +837,153 @@ def _post_deploy_guard(upgrade_row, merge_sha, state_dir=None):
         db.close()
 
 
+def reconcile_self_upgrades(state_dir=None, transport=None, now=None) -> int:
+    """Verify cutover of deploying_self upgrades across container restart, or auto-revert if Railway build/boot fails."""
+    ts = float(now if now is not None else time.time())
+    root = Path(state_dir) if state_dir else (transport.state if transport else _state_dir())
+    if not (root / 'erp_upgrades.sqlite').exists():
+        return 0
+    db = _db_conn(root)
+    settled = 0
+    try:
+        rows = db.execute(
+            "SELECT * FROM erp_upgrades WHERE state='deploying_self' ORDER BY updated_at ASC LIMIT 5"
+        ).fetchall()
+        if not rows:
+            return 0
+        running_sha = current_running_commit()
+        max_wait_sec = int(os.getenv('SOAI_SELF_DEPLOY_TIMEOUT_SEC', '420'))
+        for row in rows:
+            uid = row['upgrade_id']
+            merge_sha = str(row['merge_sha'] or '').strip()
+            scope = str(row['target_scope'] or 'dafei')
+            elapsed = ts - float(row['updated_at'] or ts)
+
+            # Case 1: New container has booted with release.json matching merge_sha!
+            if running_sha and merge_sha and running_sha == merge_sha:
+                if transport is not None:
+                    try:
+                        rt_health = transport.call('GET', '/health')
+                        if not (isinstance(rt_health, dict) and rt_health.get('ok') is True):
+                            continue
+                    except Exception:
+                        continue
+                if scope == 'both':
+                    try:
+                        erp_res = erp.get('/api/erp/_catalog', timeout=20)
+                        if not (isinstance(erp_res, dict) and erp_res.get('success') is True):
+                            if elapsed < 180:
+                                continue
+                    except Exception:
+                        if elapsed < 180:
+                            continue
+                with db:
+                    changed = db.execute(
+                        "UPDATE erp_upgrades SET state='deployed', error=NULL, updated_at=? WHERE upgrade_id=? AND state='deploying_self'",
+                        (ts, uid),
+                    ).rowcount
+                if changed:
+                    _LAST_SELF_DEPLOY_POLL.pop(uid, None)
+                    settled += 1
+                    label = '张大飞 + ERP 协同进化' if scope == 'both' else '张大飞自主升级'
+                    try:
+                        _reply_in_thread(
+                            row['confirm_message_id'],
+                            f"✅ **{label}已上线并通过新容器启动自检**（单号 `{uid}`，PR #{row['pr_number']}，当前运行版本 `{running_sha[:8]}`）。",
+                            f"upg-self-ok:{uid}:{merge_sha[:12]}",
+                        )
+                    except Exception:
+                        pass
+                continue
+
+            # Case 2: Old container is still running — throttle Railway deployment status checks to once per 20s
+            last_poll = _LAST_SELF_DEPLOY_POLL.get(uid, 0.0)
+            if ts - last_poll < 20.0 and elapsed <= max_wait_sec:
+                continue
+            _LAST_SELF_DEPLOY_POLL[uid] = ts
+
+            dep_status = ''
+            try:
+                dep_status = _query_railway_deployment_status(str(row['railway_deployment_id'] or ''))
+            except Exception:
+                dep_status = ''
+
+            failed_terminal = dep_status in ('FAILED', 'CRASHED', 'REMOVED', 'SKIPPED')
+            timed_out = elapsed > max_wait_sec
+            if not failed_terminal and not timed_out:
+                continue
+
+            reason_tag = f'Railway 部署状态 `{dep_status}`' if failed_terminal else f'等待新实例切换超时（>{max_wait_sec}s）'
+            _rev_sha, rev_msg = _auto_revert_main(merge_sha, uid, scope_tag='dafei-auto')
+            revert_note = f'{reason_tag}，{rev_msg}'
+            with db:
+                changed = db.execute(
+                    "UPDATE erp_upgrades SET state='reverted', error=?, updated_at=? WHERE upgrade_id=? AND state='deploying_self'",
+                    (revert_note, ts, uid),
+                ).rowcount
+            if changed:
+                _LAST_SELF_DEPLOY_POLL.pop(uid, None)
+                settled += 1
+                stay_note = f'线上保持原健康实例 `{running_sha[:8]}` 持续服务，' if running_sha else ''
+                try:
+                    _reply_in_thread(
+                        row['confirm_message_id'],
+                        f"⚠️ **张大飞自主升级构建或启动自检未通过**：{revert_note}（{stay_note}单号 `{uid}`）。",
+                        f"upg-self-rev:{uid}:{(merge_sha or 'none')[:12]}",
+                    )
+                except Exception:
+                    pass
+        return settled
+    finally:
+        db.close()
+
+
 def _execute_merge(db, row, state_dir, *, merged_notice_fn, dedup_suffix, fallback_state='held'):
-    """Squash-merge an approved/due PR and launch post-deploy health probe; pause timer cleanly on conflict."""
+    """Squash-merge an approved/due PR and trigger either Railway soai-coo self-deploy or ERP post-deploy probe."""
     token = _github_token()
+    scope = str(row['target_scope'] if 'target_scope' in row.keys() and row['target_scope'] else 'erp')
+    commit_prefix, _pr_prefix = _commit_and_pr_prefix(scope)
     try:
         merge_res = _gh_api('PUT', f"/pulls/{row['pr_number']}/merge", token, {
-            'commit_title': f"feat(erp-auto): {row['title']} (#{row['pr_number']})",
+            'commit_title': f"{commit_prefix}: {row['title']} (#{row['pr_number']})",
             'sha': row['head_sha'],
             'merge_method': 'squash',
         })
         merge_sha = str(merge_res.get('sha') or '')
+
+        if scope in ('dafei', 'both'):
+            try:
+                dep_id = trigger_dafei_railway_deploy(Path(state_dir), merge_sha)
+            except Exception as dep_exc:
+                _rev_sha, rev_msg = _auto_revert_main(merge_sha, row['upgrade_id'], scope_tag='dafei-auto')
+                err_note = f'触发张大飞线上打包重部署失败（{str(dep_exc)[:220]}），{rev_msg}'
+                with db:
+                    db.execute(
+                        "UPDATE erp_upgrades SET state='reverted', merge_sha=?, auto_merge_after=NULL, error=?, updated_at=? WHERE upgrade_id=?",
+                        (merge_sha, err_note, time.time(), row['upgrade_id']),
+                    )
+                try:
+                    _reply_in_thread(
+                        row['confirm_message_id'],
+                        f"⚠️ PR #{row['pr_number']} 合入后{err_note}。",
+                        f"upg-self-dep-err:{row['upgrade_id']}:{dedup_suffix}",
+                    )
+                except Exception:
+                    pass
+                return False
+
+            with db:
+                db.execute(
+                    "UPDATE erp_upgrades SET state='deploying_self', merge_sha=?, railway_deployment_id=?, auto_merge_after=NULL, updated_at=? WHERE upgrade_id=?",
+                    (merge_sha, dep_id, time.time(), row['upgrade_id']),
+                )
+            _reply_in_thread(
+                row['confirm_message_id'],
+                merged_notice_fn(merge_sha, dep_id),
+                f"upg-merged:{row['upgrade_id']}:{dedup_suffix}",
+            )
+            return True
+
         with db:
             db.execute(
                 "UPDATE erp_upgrades SET state='merged', merge_sha=?, auto_merge_after=NULL, updated_at=? WHERE upgrade_id=?",
@@ -608,7 +991,7 @@ def _execute_merge(db, row, state_dir, *, merged_notice_fn, dedup_suffix, fallba
             )
         _reply_in_thread(
             row['confirm_message_id'],
-            merged_notice_fn(merge_sha),
+            merged_notice_fn(merge_sha, ''),
             f"upg-merged:{row['upgrade_id']}:{dedup_suffix}",
         )
         threading.Thread(
@@ -701,14 +1084,22 @@ def _has_pending_human_reply(transport, row) -> bool:
     return False
 
 
+def _merged_thread_notice(prefix_text: str, pr_number: int, sha: str, scope: str, dep_id: str) -> str:
+    if scope in ('dafei', 'both'):
+        dep_hint = f"，已触发张大飞服务镜像打包重部署（部署单 `{dep_id[:8]}`）" if dep_id else "，已触发张大飞服务打包重部署"
+        return f"{prefix_text}，已合并 PR #{pr_number}（`{sha[:8]}`）{dep_hint}；新实例启动自检通过后将自动在本帖汇报。"
+    return f"{prefix_text}，已合并 PR #{pr_number}（`{sha[:8]}`）触发正式环境升级；约 2 分钟后自动探活汇报。"
+
+
 def process_due_upgrades(state_dir=None, transport=None, now=None) -> int:
-    """Auto-merge awaiting ERP upgrades after 5 minutes of silence in MAIN_CHAT_ID."""
+    """Reconcile in-flight self-deployments and auto-merge awaiting upgrades after 5 minutes of silence in MAIN_CHAT_ID."""
     if not autonomy_enabled() or not _github_token():
         return 0
     ts = float(now if now is not None else time.time())
     root = Path(state_dir) if state_dir else (transport.state if transport else _state_dir())
     if not (root / 'erp_upgrades.sqlite').exists():
         return 0
+    reconcile_self_upgrades(root, transport=transport, now=ts)
     db = _db_conn(root)
     merged_count = 0
     try:
@@ -727,12 +1118,13 @@ def process_due_upgrades(state_dir=None, transport=None, now=None) -> int:
             if not claimed:
                 continue
             mins = max(1, round((ts - float(row['updated_at'])) / 60))
+            scope = str(row['target_scope'] or 'erp')
             ok = _execute_merge(
                 db,
                 row,
                 root,
-                merged_notice_fn=lambda sha, r=row, m=mins: (
-                    f"⏱️ 主群公示满 {m} 分钟无异议，已自动合并 PR #{r['pr_number']}（`{sha[:8]}`）触发正式环境升级；约 2 分钟后自动探活汇报。"
+                merged_notice_fn=lambda sha, dep_id='', r=row, m=mins, sc=scope: _merged_thread_notice(
+                    f"⏱️ 主群公示满 {m} 分钟无异议", r['pr_number'], sha, sc, dep_id,
                 ),
                 dedup_suffix=f"auto:{row['head_sha'][:10]}",
                 fallback_state='held',
@@ -829,12 +1221,13 @@ def handle_group_reply(transport, event_id, event, user):
                 ).rowcount
             if not changed:
                 return True
+            scope = str(row['target_scope'] or 'erp')
             _execute_merge(
                 db,
                 row,
                 transport.state,
-                merged_notice_fn=lambda sha, r=row, uname=user['name']: (
-                    f"收到 @{uname} 确认，已立即合并 PR #{r['pr_number']}（`{sha[:8]}`）触发正式环境升级；约 2 分钟后自动探活汇报。"
+                merged_notice_fn=lambda sha, dep_id='', r=row, uname=user['name'], sc=scope: _merged_thread_notice(
+                    f"收到 @{uname} 确认", r['pr_number'], sha, sc, dep_id,
                 ),
                 dedup_suffix=event_id,
                 fallback_state='held',
@@ -850,6 +1243,7 @@ def handle_group_reply(transport, event_id, event, user):
         transport.call('POST', '/erp-upgrade-revise', user, 'feishu', {
             'event_id': event_id,
             'upgrade_id': row['upgrade_id'],
+            'target_scope': str(row['target_scope'] or 'erp'),
             'pr_number': row['pr_number'],
             'branch': row['branch'],
             'title': row['title'],

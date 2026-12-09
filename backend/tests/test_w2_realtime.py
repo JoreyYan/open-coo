@@ -117,7 +117,8 @@ def test_writes_tables_refreshes_only_after_success(writer):
 
 # 每个写出货链表的接口都要挂 @writes_tables,漏了查看页面就看不到刚保存的东西
 WRITE_ROUTES = {
-    'order_api.py': ['/api/erp/orders/create', '/api/erp/orders/<record_id>/attachment', '/api/erp/orders/reconcile-shipped'],
+    'order_api.py': ['/api/erp/orders/create', '/api/erp/orders/<record_id>',
+                     '/api/erp/orders/<record_id>/attachment', '/api/erp/orders/reconcile-shipped'],
     'invoice_api.py': ['/api/erp/invoice/submit', '/api/erp/invoice/revoke', '/api/erp/invoice/link-outbound'],
     'outbound_api.py': ['/api/erp/outbound/submit', '/api/erp/outbound/revoke', '/api/erp/outbound/generate-pdf'],
     'inbound_api.py': ['/api/erp/inbound/direct', '/api/erp/inbound/submit', '/api/erp/inbound/rework',

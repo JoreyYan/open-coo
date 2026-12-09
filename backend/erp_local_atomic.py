@@ -10,7 +10,8 @@ from datetime import datetime, timezone
 import erp_local_model as M
 
 
-def apply(engine, action, items, *, make_id, actor, record_ids=None, autos_list=None, attempts=5):
+def apply(engine, action, items, *, make_id, actor, record_ids=None, autos_list=None,
+          attempts=5, expected_versions=None):
     """Execute a create/update/delete batch through the installed atomic ERP RPC."""
     store = engine.store
     store.require_atomic()
@@ -53,6 +54,9 @@ def apply(engine, action, items, *, make_id, actor, record_ids=None, autos_list=
             else:
                 if not old:
                     raise M.FieldError(M.E_RECORD_NOT_FOUND, f'RecordIdNotFound: {rid}')
+                if (expected_versions is not None and rid in expected_versions
+                        and int(old.get('last_modified_time') or 0) != expected_versions[rid]):
+                    raise M.FieldError(1254090, '订单已被更新，请重新打开后再修改')
                 patch = engine._convert(table, fields[index], old['fields']) if action == 'update' else {}
                 row = {**copy.deepcopy(old), 'fields': {**old['fields'], **patch}}
                 if action == 'delete':

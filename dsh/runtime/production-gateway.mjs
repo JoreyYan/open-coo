@@ -40,7 +40,7 @@ export async function startProductionGateway(config,store,operations) {
         if (!job || job.state!=='running' || job.lease_until<=Date.now()) return send(403,{error:'No active leased work'})
         const review=job.source==='system' && isReviewUser(job.user_id)
           && job.user_id==='system:coo-review:'+job.event_id.slice('coo-review:'.length)
-          && /^coo-review:(?:\d{4}-\d\d-\d\d \d\d:00|(?:ops|risk|erp):[A-Za-z0-9._:-]{1,120})$/.test(job.event_id)
+          && /^coo-review:(?:\d{4}-\d\d-\d\d \d\d:00|(?:ops|risk|erp|self):[A-Za-z0-9._:-]{1,120})$/.test(job.event_id)
         if (!isBusinessMailJob(job) && !review) identity(config,job.user_id)
         return send(200,job)
       }

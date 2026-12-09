@@ -300,9 +300,18 @@ export class CooReview {
       gate_unresolved:this.db.prepare('SELECT count(*) n FROM gate_events WHERE created_at>? AND resolved=0').get(since).n,
       failed_jobs:this.db.prepare(`SELECT count(*) n FROM jobs WHERE state='failed' AND run_at>? AND user_id NOT LIKE 'system:%'`).get(since).n,
     }
+    let openGaps=[]
+    try {
+      if (this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='capability_gaps'").get()) {
+        openGaps=this.db.prepare(`SELECT id,title,kind,hits,user_name,updated_at, substr(detail,1,240) AS detail
+          FROM capability_gaps WHERE state='open' ORDER BY hits DESC,updated_at DESC LIMIT 10`).all()
+          .map(g=>({...g,updated_at:chinaStamp(g.updated_at)}))
+      }
+    } catch {}
     return {now:chinaStamp(now),kind,since:since===null?null:chinaStamp(since),tasks,proposed_tasks:proposed.slice(0,30),
       ...(this.mailLedger?{mail_work:this.mailLedger.overview(now)}:{}),
       ...(this.matterWork?{closure_review:this.closureReview(now),write_receipts:{pending:receiptDiagnostics(this.store,now)}}:{}),
+      ...(openGaps.length?{open_capability_gaps:openGaps}:{}),
       proposed_total:proposed.length,items,meetings,recent_decisions:decisions,guidance,changes,
       undelivered:this.db.prepare(`SELECT count(*) n FROM deliveries WHERE state='pending' AND error IS NOT NULL AND source='feishu'`).get().n,
       evidence_rowid:evidence.at(-1)?.rowid??evidenceAfter}

@@ -75,6 +75,9 @@ export default function OrderDetailPage() {
               <Button variant="ghost" size="sm" className="gap-1"><ArrowLeft className="h-4 w-4" />返回订单列表</Button>
             </Link>
             <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2"><ClipboardList className="h-6 w-6 text-blue-600" />订单详情</h1>
+            {order && <Button asChild variant="outline" size="sm" className="ml-auto">
+              <Link href={`/erp/orders/${encodeURIComponent(order.record_id)}/edit`}>修改订单</Link>
+            </Button>}
           </div>
           <Link href="/erp/delivery"><Button variant="outline">查看交付计划</Button></Link>
         </div>

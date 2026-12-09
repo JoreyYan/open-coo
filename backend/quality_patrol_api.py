@@ -348,6 +348,19 @@ def build_patrol(day: date, scope='all'):
             F('warn', f"PD局放 {len(pd_rows)} 条记录均无产品料号(pdtest_runs.product_code 空)，跨工序追溯无法落到产品", 'PD局放')
         if rows and lt_rows and not pd_rows:
             F('alert', f"PD局放工位断流：{day.isoformat()} 产线与拉载有 {len(lt_rows)} 条记录，但 pdtest_runs 当日为 0 条(疑似采集离线或漏测)", 'PD局放')
+        elif rows and lt_rows and pd_rows:
+            def _ts_local(v):
+                if not v:
+                    return None
+                try:
+                    d = datetime.fromisoformat(str(v).replace('Z', '+00:00'))
+                    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+                except (TypeError, ValueError):
+                    return None
+            _last_pd = max(filter(None, (_ts_local(r.get('started_at')) for r in pd_rows)), default=None)
+            _last_lt = max(filter(None, (_ts_local(r.get('started_at')) for r in lt_rows)), default=None)
+            if _last_pd and _last_lt and (_last_lt - _last_pd) > timedelta(hours=6):
+                F('alert', f"PD局放工位局部断流：{day.isoformat()} 拉载台最后一条 {_last_lt:%H:%M}，PD 最后一条 {_last_pd:%H:%M}，静默超 6 小时（拉载后复测 PD 未上线，疑似采集离线或漏测）", 'PD局放')
         if pd_rows:
             fail_sns = sorted({str(r.get('serial') or '').strip() for r in pd_rows
                                if r.get('serial') and str(r.get('judgment') or '').upper() != 'PASS'})
