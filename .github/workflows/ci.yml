@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.9'   # 和 Dockerfile 一致
+          python-version: '3.11'  # Dockerfile 是 3.9,GitHub 的新 Ubuntu 已经没有 3.9;依赖都支持 3.9–3.11
           cache: pip
           cache-dependency-path: backend/requirements.txt
       - run: pip install -r backend/requirements.txt pytest

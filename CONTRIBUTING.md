@@ -19,7 +19,7 @@ Thanks for looking. open-coo is a real company's system that we opened up, so th
 ```bash
 # frontend
 cd frontend/soai-frontend && npm ci && npx tsc --noEmit
-# backend (Python 3.9)
+# backend (Python 3.9–3.11)
 pip install -r backend/requirements.txt pytest
 cd backend && PYTHONPATH=tests python -m pytest tests -q
 # assistant (Python 3.12)

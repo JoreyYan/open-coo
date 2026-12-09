@@ -10,7 +10,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
   <a href="https://github.com/JoreyYan/open-coo/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/JoreyYan/open-coo/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="Python" src="https://img.shields.io/badge/python-3.9%20%7C%203.12-3776ab">
+  <img alt="Python" src="https://img.shields.io/badge/python-3.11%20%7C%203.12-3776ab">
   <img alt="Next.js" src="https://img.shields.io/badge/Next.js-15-black">
   <a href="demo/"><img alt="Try the demo" src="https://img.shields.io/badge/demo-no%20accounts%20needed-brightgreen"></a>
 </p>

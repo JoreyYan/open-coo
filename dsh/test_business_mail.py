@@ -111,7 +111,11 @@ class BusinessMailTests(unittest.TestCase):
         return self.call('draft_soai_mail', {'to': [ADDRESS], 'subject': '仅本人连接测试', 'body': '测试正文', **extra})
 
     def test_import_catalog_never_requires_credentials_and_does_not_relax_personal_tools(self):
-        self.assertEqual(len(business_mail.CATALOG), 11)
+        # 工具数随 mail_tools 里实际可用的工具变(Linux 上 12 个);只要求都在改名表里、没有重名。
+        expected = set(business_mail._RENAMES.values()) | {'read_soai_mail_image'}
+        self.assertEqual(len(business_mail.CATALOG), len(business_mail.NAMES))
+        self.assertLessEqual(business_mail.NAMES, expected)
+        self.assertLessEqual({'draft_soai_mail', 'send_soai_mail', 'read_soai_mail'}, business_mail.NAMES)
         self.assertEqual({t['name'] for t in business_mail.CATALOG}, business_mail.NAMES)
         self.assertNotIn('authorization_quote', next(t for t in business_mail.CATALOG
             if t['name'] == 'send_soai_mail')['inputSchema']['properties'])
