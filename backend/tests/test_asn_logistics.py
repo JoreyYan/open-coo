@@ -9,7 +9,7 @@ import supplier_portal_api as portal
 
 class LogisticsTests(unittest.TestCase):
     def test_validation(self):
-        self.assertEqual(m.validate({'carrier':' EMS ','tracking_no':'AB123456','revision':0})[:2],('ems','AB123456'))
+        self.assertEqual(m.validate({'carrier':' EMS ','tracking_no':'AB123456','revision':0})[:3],('express','ems','AB123456'))
         for d in ({'carrier':'shunfeng','tracking_no':'SF123456'}, {'carrier':'ems','tracking_no':'<script>'}, {'carrier':'https://other','tracking_no':'123456'}, {'carrier':'ems','tracking_no':'123456','revision':True}):
             with self.assertRaises(ValueError):m.validate(d)
 

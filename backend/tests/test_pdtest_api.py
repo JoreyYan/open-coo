@@ -273,7 +273,7 @@ def test_units_need_erp_login(setup, monkeypatch):
 def test_rejudge_plan_only_lists_rows_that_disagree_with_their_report():
     import sys
     sys.path.insert(0, str(Path(__file__).parents[1] / 'scripts'))
-    import pd_rejudge
+    pd_rejudge = pytest.importorskip('pd_rejudge', reason='一次性脚本目录 backend/scripts 不在公开版里')
     rows = [{'run_id': '1', 'serial': 'A', 'judgment': 'UNKNOWN', 'status': 'complete', 'demo': False,
              'fields': [{'name': 'Judgment', 'value': 'PD High Fail', 'valid': True}]},
             {'run_id': '2', 'serial': 'B', 'judgment': 'PASS', 'status': 'complete', 'demo': False,

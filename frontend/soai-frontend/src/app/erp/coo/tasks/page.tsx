@@ -1,5 +1,6 @@
 'use client'
 
+import { SITE } from '@/lib/site'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { getApiUrl } from '@/lib/api-config'
@@ -171,7 +172,7 @@ export default function CooTaskBoard() {
     (owner === 'all' || ownerOf(i) === owner) && [i.ref, i.title, i.owner, i.answer, i.related_ref].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
   return <main className="max-w-7xl mx-auto p-4 md:p-8 space-y-6 text-slate-900">
     <header className="flex flex-wrap items-start justify-between gap-4">
-      <div><div className="flex items-center gap-2 text-sm text-blue-700 mb-2"><ClipboardList size={18} /> SOAI COO</div>
+      <div><div className="flex items-center gap-2 text-sm text-blue-700 mb-2"><ClipboardList size={18} /> {SITE.COMPANY_SHORT || 'open-coo'} COO</div>
         <h1 className="text-3xl font-semibold tracking-tight">事项看板</h1>
         <p className="text-sm text-slate-500 mt-2">按产品料号看全部事情：谁负责、进展如何，以及解决的依据。</p>
       </div>

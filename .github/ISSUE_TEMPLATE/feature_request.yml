@@ -1,0 +1,14 @@
+name: Idea / 建议
+description: Something that would make open-coo useful for your company. 让它对你的公司更有用的想法。
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to run? / 你想用它管什么
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help / 什么能帮上忙

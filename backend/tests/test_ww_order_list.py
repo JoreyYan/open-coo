@@ -80,7 +80,10 @@ class WorkOrderListTests(unittest.TestCase):
         self.assertTrue(all(r['po_no'] == 'PO-0' and r['po_line_no'] == 2 for r in data['items']))
 
     def test_empty(self):
-        self.assertEqual(self.get(Query([])).get_json(), {'success': True, 'items': []})
+        d = self.get(Query([])).get_json()
+        self.assertEqual((d['success'], d['items']), (True, []))
+        self.assertIsNone(d.get('completed_qty_error'))
+        self.assertIsNone(d.get('declared_qty_error'))
 
     def test_failure_on_later_batch_does_not_return_partial_success(self):
         query = Query(self.rows)

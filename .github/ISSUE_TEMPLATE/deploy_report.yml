@@ -1,0 +1,34 @@
+name: Deploy report / 部署反馈
+description: You ran tools/deploy/deploy.py (or the manual steps). Tell us how far it got. 跑了一键部署，告诉我们走到哪一步。
+labels: [deploy]
+body:
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result / 结果
+      options:
+        - It worked end to end / 全部跑通
+        - It failed at a step / 卡在某一步
+    validations:
+      required: true
+  - type: dropdown
+    id: step
+    attributes:
+      label: Last step that worked / 最后成功的一步
+      options:
+        - check / 检查
+        - SQL / 建库
+        - Feishu bitables / 飞书建表
+        - Railway setup
+        - Vercel deploy
+        - Railway deploy (backend / coo)
+        - All / 全部
+  - type: textarea
+    id: log
+    attributes:
+      label: Output (remove any keys!) / 输出(请删掉所有密钥)
+      render: shell
+  - type: input
+    id: env
+    attributes:
+      label: OS, Python, Node versions / 系统与版本

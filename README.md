@@ -1,51 +1,136 @@
-# 一个公司 COO
+<p align="center">
+  <img src=".github/assets/social-preview.png" alt="open-coo" width="820">
+</p>
 
-一家小型硬件制造公司每天在用的 **ERP + AI COO 助手**，代码完整开源。
+<p align="center">
+  <b>An AI COO and the ERP it runs on, open-sourced from a real factory.</b><br>
+  Not a demo or a template. A small hardware manufacturer runs its orders, purchasing, quality and production on this code every day.
+</p>
 
-它不是一个演示项目：订单、采购、仓库、品质、产线测试、研发项目、财务对账都在这套系统里流转，
-助手"大飞"（David Zhang）在飞书群和 ERP 侧边栏里接活、派工、催办、查数据、写单据。
-开源的是**代码**，不含这家公司的任何业务数据。
+<p align="center">
+  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
+  <a href="https://github.com/JoreyYan/open-coo/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/JoreyYan/open-coo/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="Python" src="https://img.shields.io/badge/python-3.9%20%7C%203.12-3776ab">
+  <img alt="Next.js" src="https://img.shields.io/badge/Next.js-15-black">
+  <a href="demo/"><img alt="Try the demo" src="https://img.shields.io/badge/demo-no%20accounts%20needed-brightgreen"></a>
+</p>
 
-> English: An open-source ERP plus an AI "COO" assistant, extracted from a small hardware manufacturer's
-> production system. Code only, no company data. Documentation is in Chinese.
+<p align="center">
+  English · <a href="README.zh-CN.md">中文</a>
+</p>
 
-## 里面有什么
+---
 
-| 目录 | 是什么 |
-|---|---|
-| `backend/` | ERP 后端（Python / Flask）。订单交付、物料规划、采购与供应商门户、委外、仓库、品质（IQC、异常单、巡检、全检）、产线测试数据、研发项目、财务对账、权限 |
-| `frontend/soai-frontend/` | ERP 前端（Next.js）。`/erp/*` 内部系统，`/supplier/*` 供应商门户，`/t/*` 成品扫码页 |
-| `coo/` + `dsh/` | AI COO 助手。飞书机器人 + ERP 侧边栏两个入口、一个大脑；每人独立会话，按 ERP 角色授权；例行晨报、催办、群消息台账、长期事项跟进、ERP 读写 |
-| `tools/feishu_schema/` | 在你自己的飞书多维表格里建出 ERP 用的表 |
-| `tools/soai_erp_mcp.py` | 把 ERP 接口暴露成 MCP 工具，给 Claude Code 等客户端用 |
-| `backend/sql/` | Supabase（Postgres）建表 SQL，执行顺序见 `backend/sql/ORDER.txt` |
+<p align="center">
+  <img src=".github/assets/chat.gif" alt="Asking the AI COO what can ship this month and what is blocking it" width="560">
+</p>
 
-## 几个设计选择
+The AI COO, "大飞 / David Zhang", lives in the team's Feishu (Lark) chats and in a sidebar of the ERP. Every morning it messages each person the work that is theirs. It chases suppliers, opens quality issues from a photo posted in a group, follows a matter for weeks until there is evidence it is closed, sits in the weekly meeting and writes the minutes.
 
-- **事实归 ERP，判断归助手。** 助手不直连业务表、不自己算口径：查数、写单都走 ERP 的接口，
-  ERP 用确定的规则回答。助手写 ERP 走"准备 → 执行 → 回执"三步，网络不明时只读回执，不重放。
-- **一个服务、每人一个会话。** 身份由 ERP 下发，助手按角色放行；定时任务用系统身份，永远不碰金额档。
-- **后端默认要身份。** 所有接口经过 `backend/auth_gate.py` 总闸：没在公开名单里的接口必须带登录令牌、
-  服务密钥或工位凭据。公开版默认是拦截档（`enforce`）。
-- **数据一半在 Supabase，一半在飞书多维表格。** 这是这家公司的真实现状（正在逐步迁到 Supabase），
-  所以部署需要一个飞书企业自建应用。
+It does not make up numbers. **Facts come from the ERP, judgement comes from the model.** When it wants to change something in the ERP it prepares the write, a human confirms, and it reads back a receipt.
 
-## 部署
+## Try it in two minutes
 
-需要：Supabase 项目、飞书企业自建应用、一个大模型 API（默认 DeepSeek），Railway 和 Vercel 账号。
-建好这些之后一条命令部署：
+No database, no Feishu, no LLM key, no accounts. Everything is made-up data for a fictional company.
 
+```bash
+git clone https://github.com/JoreyYan/open-coo.git
+cd open-coo
+node demo/start.mjs        # Node 18+; first run installs the frontend (~2 min)
 ```
+
+Open <http://localhost:3000>, sign in with any email and password, then click **大飞** in the bottom-right corner and ask *"22kW 这个月还能发多少台？卡在哪？"* ("How many 22kW units can we still ship this month, and what's blocking it?"). More in [`demo/`](demo/).
+
+## What's inside
+
+| | |
+|---|---|
+| ![Daily dashboard with an AI-written morning report](.github/assets/dashboard.png) | ![The AI COO answering in the ERP sidebar](.github/assets/assistant.png) |
+| **Daily dashboard.** Yield by product, overdue orders and shipments, plus a morning report the AI writes from the same numbers. | **The AI COO in the ERP.** Same brain, same memory as in Feishu. Tool calls are shown under every answer. |
+| ![Matter ledger: each commitment with owner, completion conditions and evidence](.github/assets/coo-matters.png) | ![Weekly meeting host: agenda, live notes and action items](.github/assets/coo-meeting.png) |
+| **Matter ledger.** Long-running commitments with an owner, completion conditions and the evidence that closes them. | **Weekly meeting host.** Builds the agenda from open matters, listens, checks claims against the ERP, files the action items. |
+| ![Delivery plan with batches, overdue lines and shortages](.github/assets/delivery.png) | ![Burn-in test run: temperature curve against a 30-day reference band](.github/assets/loadtest.png) |
+| **Delivery planning.** Customer orders split into batches, with what is late and what is short. | **Production test data.** Hi-pot, burn-in and partial-discharge results per serial number, with alerts. |
+| ![Quality issues opened from IQC, the line and customer complaints](.github/assets/quality-issues.png) | ![R&D progress: projects, blockers, drawings and test reports](.github/assets/rd-progress.png) |
+| **Quality.** IQC, line defects, customer complaints and burn-in failures in one list, many of them opened by the AI from chat. | **R&D progress.** Projects, blockers and the gate documents (drawings, approvals, DFMEA, test reports). |
+
+The ERP covers orders and delivery, MRP, purchasing with a supplier portal, subcontracting with serial-number batches, warehouse in/out, quality (IQC, issues, patrols, full inspection), production test stations, R&D, finance reconciliation and invoices: about 530 API routes and 78 pages.
+
+## How the AI COO works
+
+```mermaid
+flowchart LR
+  subgraph People
+    FS["Feishu / Lark<br/>DMs · group @ · meetings"]
+    WEB["ERP web app<br/>sidebar chat"]
+  end
+  subgraph COO["AI COO (coo/ + dsh/)"]
+    RT["dsh runtime<br/>one session per person<br/>durable jobs · leases · receipts"]
+    TL["~70 tools<br/>planning · stock · quality · tests<br/>docs · mail · tasks · meetings"]
+  end
+  subgraph ERP["ERP (backend/ + frontend/)"]
+    API["Flask API<br/>default-deny auth gate"]
+    PG[("Supabase Postgres<br/>RLS on every table")]
+    BT[("Feishu Bitable")]
+  end
+  LLM["DeepSeek<br/>(OpenAI-compatible)"]
+  FS --> RT
+  WEB --> API --> RT
+  RT <--> LLM
+  RT --> TL
+  TL -- "read: erp_get" --> API
+  TL -- "write: prepare → execute → receipt" --> API
+  API --> PG
+  API --> BT
+  RT -- "private DMs, reminders" --> FS
+```
+
+Rules it follows, each one written into the code (the stories behind them are in [docs/lessons.md](docs/lessons.md)):
+
+1. **Facts belong to the ERP.** The model never queries business tables or computes metrics itself. It calls ERP endpoints that answer with deterministic rules.
+2. **Writes are prepare → execute → receipt.** One operation ID takes effect once. If the network fails, it reads the receipt instead of retrying.
+3. **"Done" needs evidence.** A completion claim must quote the source report word for word, and code checks the quote exists. An empty list or a network error never counts as done.
+4. **Proactive messages are private.** It answers where it is asked; reminders, chasing and patrol results go to DMs, never broadcast to a group.
+5. **Identity comes from the entry point.** The model cannot choose who it is acting for or where the reply goes. Scheduled jobs run as a system identity that cannot see money.
+6. **Work survives restarts.** Messages are committed before they are acknowledged; jobs hold leases; side effects have receipts so nothing is sent twice.
+
+## Deploy your own
+
+You need a Supabase project, a Feishu custom app, a DeepSeek API key, and Railway and Vercel accounts. Then:
+
+```bash
 python tools/deploy/deploy.py
 ```
 
-它会建库、建飞书表、写配置、把后端和助手发到 Railway、前端发到 Vercel。详见 [DEPLOY.md](DEPLOY.md)
-（也有手动分步的做法）。
+It creates the tables, the Feishu bitables, writes the configs, and deploys the backend and the assistant to Railway and the frontend to Vercel. See [DEPLOY.md](DEPLOY.md) for the manual steps.
 
-这不是一键部署的产品。它是一家公司的真实系统，带着这家公司的业务流程——
-适合拿来读、拿来改成你自己公司的样子。
+> The deploy script is new and has only been tested against mocks. If it breaks on your accounts, please [open an issue](https://github.com/JoreyYan/open-coo/issues). That is the most useful thing you can do for this project right now.
 
-## 许可证
+## Honest limitations
 
-[GNU AGPL-3.0](LICENSE)。可以用、可以改、可以商用；但如果你把改过的版本作为网络服务提供给别人用，
-需要按 AGPL 公开你的改动。
+- **The UI and docs are in Chinese.** This README is the only English page so far. Translations are very welcome.
+- **The chat side is Feishu-only.** Slack, DingTalk and WeCom adapters do not exist yet.
+- **Half the data still lives in Feishu Bitable.** That is the real migration state of the company; new features go to Postgres.
+- **The business rules are a magnetics manufacturer's** (hi-pot, burn-in, partial discharge, IQC). Read it as a working reference you can bend to your company, not a generic ERP product.
+
+## Repository map
+
+| Path | What it is |
+|---|---|
+| `backend/` | ERP API (Python / Flask), one `*_api.py` blueprint per module; `auth_gate.py` guards every route |
+| `backend/sql/` | Postgres schema; run in the order of `backend/sql/ORDER.txt` |
+| `frontend/soai-frontend/` | ERP web app (Next.js): `/erp/*` internal, `/supplier/*` supplier portal, `/t/*` product QR pages |
+| `coo/` | The AI COO's tools and business functions (Python) |
+| `dsh/` | Its runtime: sessions, durable jobs, Feishu entry, skills (Node + Python) |
+| `tools/soai_erp_mcp.py` | Exposes the ERP as MCP tools for Claude Code and other MCP clients |
+| `tools/feishu_schema/` | Creates the Feishu bitables the ERP expects |
+| `tools/deploy/` | The one-command deploy |
+| `demo/` | Mock backend and fixtures for the no-account demo |
+
+## Contributing
+
+Good first contributions: translate a page to English, add demo fixtures for a page that is still empty, write a Slack adapter, run the deploy on fresh accounts and report what broke. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[GNU AGPL-3.0](LICENSE). You can use, modify and sell it. If you run a modified version as a network service for others, you must publish your changes under the same license.

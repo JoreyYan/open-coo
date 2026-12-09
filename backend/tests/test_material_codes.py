@@ -271,6 +271,8 @@ class MaterialListTests(unittest.TestCase):
         self.assertEqual(by['ZB-000003']['material_codes'], [])
 
 
+@unittest.skipUnless((Path(__file__).resolve().parents[1] / 'scripts' / 'import_material_codes.py').exists(),
+                     '一次性脚本目录 backend/scripts 不在公开版里')
 class ImportPlanTests(unittest.TestCase):
     def test_seed_plan(self):
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))

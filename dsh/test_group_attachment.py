@@ -104,9 +104,13 @@ class AttachmentTests(unittest.TestCase):
 FIXTURES=Path(__file__).parent/'fixtures'
 
 
+_REPORT=FIXTURES/'quality-report.xls'
+
+
+@unittest.skipUnless(_REPORT.exists(),'样例报表是真实业务数据,只在私有仓库里(公开版不带 dsh/fixtures)')
 class LegacyWorkbookTests(unittest.TestCase):
     """Excel 97-2003 (.xls) workbooks, like the 制程品质统计 report colleagues send."""
-    report=(FIXTURES/'quality-report.xls').read_bytes()
+    report=_REPORT.read_bytes() if _REPORT.exists() else b''
 
     def test_cells_read_as_the_sheet_shows_them(self):
         result=group_attachment.extract(self.report,'品质报表-SZZZFN-20261026 - key.xls')

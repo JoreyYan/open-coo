@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useAuth } from '@/contexts/AuthContext';
-import { SITE } from '@/lib/site'
+import { SITE, LOGO_TEXT } from '@/lib/site'
 
 // Separate component that uses useSearchParams
 function LoginForm() {
@@ -43,7 +43,8 @@ function LoginForm() {
     }
 
     const normalizedEmail = formData.email.trim().toLowerCase();
-    if (!normalizedEmail.endsWith('@' + SITE.COMPANY_EMAIL_DOMAIN)) {
+    // 没配域名(公开版默认)就不限制
+    if (SITE.COMPANY_EMAIL_DOMAIN && !normalizedEmail.endsWith('@' + SITE.COMPANY_EMAIL_DOMAIN)) {
       setError(`仅允许 @${SITE.COMPANY_EMAIL_DOMAIN} 邮箱登录`);
       return;
     }
@@ -80,20 +81,26 @@ function LoginForm() {
         <div className="text-center mb-8">
           {/* Logo */}
           <div className="flex justify-center mb-4">
-            <Image
-              src="/logo.png"
-              alt="SOAI Logo"
-              width={200}
-              height={60}
-              priority
-              className="object-contain"
-            />
+            {SITE.LOGIN_LOGO ? (
+              <Image
+                src={SITE.LOGIN_LOGO}
+                alt="Logo"
+                width={200}
+                height={60}
+                priority
+                className="object-contain"
+              />
+            ) : (
+              <span className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-violet-600 text-white text-2xl font-bold flex items-center justify-center">
+                {LOGO_TEXT}
+              </span>
+            )}
           </div>
           <h1 className="text-3xl font-bold text-gray-900 mb-2">
-            登录 SOAI
+            登录 {SITE.LOGIN_TITLE || 'open-coo'}
           </h1>
           <p className="text-gray-600">
-            智能电源变压器设计优化系统
+            {SITE.LOGIN_SUBTITLE || 'ERP + AI COO'}
           </p>
         </div>
 

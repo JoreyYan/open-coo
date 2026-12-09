@@ -5,6 +5,7 @@ import raw from '../../site_config.json'
 
 type SiteConfig = {
   API_BASE_URL: string
+  ASSISTANT_NAME: string         // ERP 侧边栏里助手的名字(空 = 大飞)
   ASSEMBLY_VENDOR: string        // 组合加工的代工厂简称(产线数据里的公司名含这几个字)
   COMPANY_BRAND: string
   COMPANY_EMAIL_DOMAIN: string   // 只允许这个域名的邮箱注册、登录
@@ -13,7 +14,11 @@ type SiteConfig = {
   CORE_VENDOR: string            // 磁芯出厂端那家的简称
   DEFAULT_RECEIVER: string       // 请购/下单默认收货人(飞书选项按这个前缀匹配)
   FEISHU_DOC_HOST: string
-  LOAD_POWER_BRAND: string       // 拉载用的电源设备品牌,状态名里显示
+  LOAD_POWER_BRAND: string
+  LOGIN_LOGO: string             // 登录页 logo 图片路径(空 = 用 LOGO_TEXT 的方块)
+  LOGIN_SUBTITLE: string         // 登录页副标题(空 = ERP + AI COO)
+  LOGIN_TITLE: string            // 登录页标题(空 = open-coo)
+  LOGO_TEXT: string              // 导航栏左上角方块里的字(空 = 公司简称的第一个字)       // 拉载用的电源设备品牌,状态名里显示
   MATERIAL_APPLY_FORM_URL: string
   PROCUREMENT_APPLY_FORM_URL: string
   PUBLIC_SITE_HOST: string       // 对外域名(不带 https://),成品码二维码、供应商门户地址
@@ -23,6 +28,12 @@ type SiteConfig = {
 }
 
 export const SITE: SiteConfig = raw as SiteConfig
+
+/** ERP 侧边栏助手的名字 */
+export const ASSISTANT_NAME = SITE.ASSISTANT_NAME || '大飞'
+
+/** 导航栏 logo 方块里的字 */
+export const LOGO_TEXT = SITE.LOGO_TEXT || Array.from(SITE.COMPANY_SHORT || 'C')[0]
 
 /** 默认采购主体 */
 export const DEFAULT_BUYER = SITE.COMPANY_ENTITIES[0] ?? ''

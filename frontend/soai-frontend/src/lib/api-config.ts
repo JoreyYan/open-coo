@@ -25,6 +25,10 @@ export const API_BASE_URL =
  * @returns Full URL or same-origin relative URL
  */
 export function getApiUrl(path: string): string {
+  // 已经是完整地址就原样返回:有的调用方先 getApiUrl 一次,再交给内部也会 getApiUrl 的
+  // useWwApi().authenticatedFetch。线上 API_BASE_URL 为空(相对路径)时两次结果相同,
+  // 本机开发时会拼成 http://127.0.0.1:6001/http://127.0.0.1:6001/api/...
+  if (/^https?:\/\//.test(path)) return path;
   // Remove leading slash if present to avoid double slashes
   const cleanPath = path.startsWith('/') ? path.slice(1) : path;
   if (!API_BASE_URL) {

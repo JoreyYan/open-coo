@@ -14,6 +14,7 @@ import { Bot, Plus, Send, Square, Trash2, MessageSquare, Loader2, Inbox } from '
 import { Sheet, SheetContent } from '@/components/ui/sheet'
 import MarkdownLite from './MarkdownLite'
 import { useAssistant, type Inquiry } from './AssistantContext'
+import { ASSISTANT_NAME } from '@/lib/site'
 
 function ToolChips({ tools }: { tools?: string[] }) {
   if (!tools || !tools.length) return null
@@ -118,10 +119,10 @@ export default function AssistantDock() {
         <button
           onClick={() => a.setOpen(true)}
           className="fixed bottom-5 right-5 z-[60] flex items-center gap-2 rounded-full bg-blue-600 px-4 py-3 text-sm font-medium text-white shadow-lg hover:bg-blue-700"
-          title="soai 助手"
+          title={`${ASSISTANT_NAME} 助手`}
         >
           <Bot className="h-5 w-5" />
-          <span className="hidden sm:inline">soai</span>
+          <span className="hidden sm:inline">{ASSISTANT_NAME}</span>
           {a.inboxOpen > 0 && (
             <span className="ml-0.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-semibold">
               {a.inboxOpen}
@@ -140,7 +141,7 @@ export default function AssistantDock() {
           <div className="flex items-center gap-1.5 border-b border-slate-200 px-4 py-3 pr-10">
             <Bot className="h-4 w-4 shrink-0 text-blue-600" />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-semibold text-slate-800">soai 助手</div>
+              <div className="truncate text-sm font-semibold text-slate-800">{ASSISTANT_NAME} 助手</div>
               <div className="truncate text-[11px] text-slate-400">{scopeHint}</div>
             </div>
             <button

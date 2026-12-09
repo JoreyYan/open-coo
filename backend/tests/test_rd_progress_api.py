@@ -1003,11 +1003,16 @@ def test_list_uses_occurrence_time_and_hides_raw_fields():
     assert 'raw' not in items[0]
 
 
-def test_legacy_turn_level_auto_collection_is_disabled_by_default(monkeypatch):
+def test_auto_collection_can_be_switched_off_and_skips_chitchat(monkeypatch):
+    # 自动采集现在默认开(客户端是 tools/soai_notify.py),只留 RD_DISABLE_AUTO 一个关闭开关。
     database = FakeDatabase(base_tables())
     client = make_app(database, require_auth=False).test_client()
-    monkeypatch.delenv('RD_ENABLE_LEGACY_AUTO', raising=False)
+    monkeypatch.setenv('RD_DISABLE_AUTO', '1')
     response = client.post('/api/erp/ai/progress/auto', json={'reporter': '测试'})
     assert response.status_code == 200
-    assert '已停用' in response.get_json()['skipped']
+    assert 'RD_DISABLE_AUTO' in response.get_json()['skipped']
+    monkeypatch.delenv('RD_DISABLE_AUTO')
+    response = client.post('/api/erp/ai/progress/auto', json={'reporter': '测试', 'user_input': '在吗'})
+    assert response.status_code == 200
+    assert '闲聊' in response.get_json()['skipped']
     assert database.tables['rd_progress'] == []

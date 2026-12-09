@@ -40,6 +40,8 @@ class Files(unittest.TestCase):
         ex = json.loads((COO / 'site_config.example.json').read_text(encoding='utf-8'))
         self.assertTrue(all(v == '' for k, v in ex.items() if not k.startswith('_')))
 
+    @unittest.skipUnless((COO.parent / 'tools' / 'opensource' / 'export.py').exists(),
+                         '导出工具只在私有仓库里(公开版不带它)')
     def test_private_file_is_never_exported(self):
         sys.path.insert(0, str(COO.parent / 'tools' / 'opensource'))
         import export

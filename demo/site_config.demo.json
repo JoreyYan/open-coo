@@ -1,0 +1,26 @@
+{
+  "_说明": "演示模式用的前端配置:一家虚构的公司。演示前复制成 frontend/soai-frontend/site_config.json(公开版里那份本来是空的)。",
+  "API_BASE_URL": "http://127.0.0.1:6001",
+  "ASSEMBLY_VENDOR": "东湖",
+  "ASSISTANT_NAME": "大飞",
+  "COMPANY_BRAND": "Demo Magnetics",
+  "COMPANY_EMAIL_DOMAIN": "",
+  "COMPANY_ENTITIES": [
+    "示例磁电有限公司"
+  ],
+  "COMPANY_SHORT": "示例磁电",
+  "CORE_VENDOR": "恒拓",
+  "DEFAULT_RECEIVER": "周工",
+  "FEISHU_DOC_HOST": "",
+  "LOAD_POWER_BRAND": "",
+  "LOGIN_LOGO": "",
+  "LOGIN_SUBTITLE": "open-coo 演示 · 随便输个邮箱和密码就能登录",
+  "LOGIN_TITLE": "示例磁电 ERP",
+  "LOGO_TEXT": "",
+  "MATERIAL_APPLY_FORM_URL": "",
+  "PROCUREMENT_APPLY_FORM_URL": "",
+  "PUBLIC_SITE_HOST": "",
+  "PURCHASE_TABLE_ID": "",
+  "SITE_DESCRIPTION": "open-coo 演示:虚构公司的假数据",
+  "SITE_TITLE": "示例磁电 · open-coo 演示"
+}

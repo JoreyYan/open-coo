@@ -11,7 +11,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useAuth } from '@/contexts/AuthContext'
 import { ChevronDown, LogOut } from 'lucide-react'
-import { SITE } from '@/lib/site'
+import { SITE, LOGO_TEXT } from '@/lib/site'
 
 interface NavItem { label: string; href: string }
 interface NavSection { title?: string; items: NavItem[] }
@@ -334,7 +334,7 @@ export default function ErpNav() {
     <div ref={barRef} className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-sm">
       <div className="max-w-[1400px] mx-auto px-4 flex items-center gap-1 h-12">
         <Link href="/erp" className="flex items-center gap-2 mr-3 shrink-0">
-          <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-600 to-violet-600 text-white text-xs font-bold flex items-center justify-center">智</span>
+          <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-600 to-violet-600 text-white text-xs font-bold flex items-center justify-center">{LOGO_TEXT}</span>
           <span className="font-bold text-slate-900 text-sm hidden lg:inline">{SITE.COMPANY_SHORT} ERP</span>
         </Link>
 

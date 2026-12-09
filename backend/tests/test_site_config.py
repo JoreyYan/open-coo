@@ -100,6 +100,7 @@ class Files(unittest.TestCase):
         self.assertTrue(used)
         self.assertEqual(sorted(used - configured), [])
 
+    @unittest.skipUnless((BACKEND.parent / 'tools' / 'opensource' / 'export.py').exists(), '导出工具只在私有仓库里(公开版不带它)')
     def test_private_file_never_exported(self):
         sys.path.insert(0, str(BACKEND.parent / 'tools' / 'opensource'))
         import export

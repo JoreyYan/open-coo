@@ -68,7 +68,8 @@ function RegisterForm() {
     }
 
     const normalizedEmail = formData.email.trim().toLowerCase();
-    if (!normalizedEmail.endsWith('@' + SITE.COMPANY_EMAIL_DOMAIN)) {
+    // 没配域名(公开版默认)就不限制
+    if (SITE.COMPANY_EMAIL_DOMAIN && !normalizedEmail.endsWith('@' + SITE.COMPANY_EMAIL_DOMAIN)) {
       setError(`仅允许 @${SITE.COMPANY_EMAIL_DOMAIN} 邮箱注册`);
       return;
     }

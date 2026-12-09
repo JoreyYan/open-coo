@@ -1,0 +1,809 @@
+{
+ "POST /api/auth/signin": {
+  "success": true,
+  "user": {
+   "id": "demo-user",
+   "email": "zhao@demo.example",
+   "display_name": "赵总",
+   "company": "示例磁电",
+   "department": "总经理",
+   "email_confirmed": true
+  },
+  "session": {
+   "access_token": "__DEMO_TOKEN__",
+   "refresh_token": "demo-refresh"
+  }
+ },
+ "POST /api/auth/refresh": {
+  "success": true,
+  "session": {
+   "access_token": "__DEMO_TOKEN__",
+   "refresh_token": "demo-refresh"
+  }
+ },
+ "GET /api/auth/me": {
+  "success": true,
+  "user": {
+   "id": "demo-user",
+   "email": "zhao@demo.example",
+   "display_name": "赵总",
+   "company": "示例磁电",
+   "department": "总经理",
+   "email_confirmed": true
+  }
+ },
+ "POST /api/auth/signout": {
+  "success": true,
+  "message": "Signed out successfully"
+ },
+ "GET /api/erp/dashboard/summary": {
+  "success": true,
+  "data": {
+   "date": "2026-12-09",
+   "generated_at": "2026-12-09T15:42:08.311+08:00",
+   "production": {
+    "today": {
+     "DM-T2201": {
+      "tested_records": 87,
+      "units": 72,
+      "qualified": 64,
+      "failed": 8,
+      "fpy_pct": 84.7,
+      "yield_pct": 88.9
+     },
+     "DM-T1501": {
+      "tested_records": 37,
+      "units": 36,
+      "qualified": 36,
+      "failed": 0,
+      "fpy_pct": 97.2,
+      "yield_pct": 100.0
+     },
+     "DM-L0603": {
+      "tested_records": 99,
+      "units": 96,
+      "qualified": 95,
+      "failed": 1,
+      "fpy_pct": 96.9,
+      "yield_pct": 99.0
+     },
+     "DM-L1210": {
+      "tested_records": 68,
+      "units": 58,
+      "qualified": 53,
+      "failed": 5,
+      "fpy_pct": 86.2,
+      "yield_pct": 91.4
+     }
+    },
+    "d3": {
+     "DM-T2201": {
+      "tested_records": 244,
+      "units": 210,
+      "qualified": 196,
+      "failed": 14,
+      "fpy_pct": 87.1,
+      "yield_pct": 93.3
+     },
+     "DM-T1501": {
+      "tested_records": 108,
+      "units": 104,
+      "qualified": 103,
+      "failed": 1,
+      "fpy_pct": 96.2,
+      "yield_pct": 99.0
+     },
+     "DM-L0603": {
+      "tested_records": 292,
+      "units": 280,
+      "qualified": 276,
+      "failed": 4,
+      "fpy_pct": 96.4,
+      "yield_pct": 98.6
+     },
+     "DM-L1210": {
+      "tested_records": 189,
+      "units": 166,
+      "qualified": 156,
+      "failed": 10,
+      "fpy_pct": 89.2,
+      "yield_pct": 94.0
+     },
+     "DM-C0450": {
+      "tested_records": 5,
+      "units": 4,
+      "qualified": 3,
+      "failed": 1,
+      "fpy_pct": 75.0,
+      "yield_pct": 75.0
+     }
+    },
+    "d7": {
+     "DM-T2201": {
+      "tested_records": 616,
+      "units": 562,
+      "qualified": 545,
+      "failed": 17,
+      "fpy_pct": 91.8,
+      "yield_pct": 97.0
+     },
+     "DM-T1501": {
+      "tested_records": 252,
+      "units": 238,
+      "qualified": 234,
+      "failed": 4,
+      "fpy_pct": 95.0,
+      "yield_pct": 98.3
+     },
+     "DM-L0603": {
+      "tested_records": 635,
+      "units": 610,
+      "qualified": 601,
+      "failed": 9,
+      "fpy_pct": 96.6,
+      "yield_pct": 98.5
+     },
+     "DM-L1210": {
+      "tested_records": 432,
+      "units": 380,
+      "qualified": 358,
+      "failed": 22,
+      "fpy_pct": 89.2,
+      "yield_pct": 94.2
+     },
+     "DM-C0450": {
+      "tested_records": 16,
+      "units": 12,
+      "qualified": 10,
+      "failed": 2,
+      "fpy_pct": 75.0,
+      "yield_pct": 83.3
+     }
+    },
+    "fail_units_7d": 54,
+    "top_defects_7d": [
+     {
+      "item": "输出电感 DCR 超上限",
+      "count": 14
+     },
+     {
+      "item": "耐压 Hi-pot 击穿",
+      "count": 8
+     },
+     {
+      "item": "主电感 Lm 偏低",
+      "count": 6
+     },
+     {
+      "item": "漏感 Lk 超上限",
+      "count": 5
+     },
+     {
+      "item": "PFC 电感感量偏低",
+      "count": 4
+     },
+     {
+      "item": "匝比偏差",
+      "count": 3
+     },
+     {
+      "item": "Lm 数值异常（负值）",
+      "count": 3
+     }
+    ]
+   },
+   "orders": {
+    "new_7d": 4,
+    "new_7d_amount": 1064400.0,
+    "open_count": 16,
+    "total_amount": 11846200.0,
+    "undelivered_amount": 2987600.0
+   },
+   "delivery": {
+    "overdue_count": 3,
+    "overdue": [
+     {
+      "order_no": "SO-2611-021",
+      "line_no": "1",
+      "model_no": "DM-L1210",
+      "gap": 200,
+      "due": "2026-12-02",
+      "overdue_days": 7
+     },
+     {
+      "order_no": "SO-2611-026",
+      "line_no": "2",
+      "model_no": "DM-T1501",
+      "gap": 40,
+      "due": "2026-12-04",
+      "overdue_days": 5
+     },
+     {
+      "order_no": "SO-2611-029",
+      "line_no": "1",
+      "model_no": "DM-T2201",
+      "gap": 30,
+      "due": "2026-12-07",
+      "overdue_days": 2
+     }
+    ],
+    "due_7d_count": 5,
+    "due_7d": [
+     {
+      "order_no": "SO-2612-001",
+      "line_no": "1",
+      "model_no": "DM-L0603",
+      "gap": 500,
+      "due": "2026-12-11",
+      "in_days": 2
+     },
+     {
+      "order_no": "SO-2611-030",
+      "line_no": "1",
+      "model_no": "DM-T2201",
+      "gap": 150,
+      "due": "2026-12-12",
+      "in_days": 3
+     },
+     {
+      "order_no": "SO-2612-003",
+      "line_no": "2",
+      "model_no": "DM-T1501",
+      "gap": 60,
+      "due": "2026-12-13",
+      "in_days": 4
+     },
+     {
+      "order_no": "SO-2612-002",
+      "line_no": "1",
+      "model_no": "DM-L1210",
+      "gap": 160,
+      "due": "2026-12-15",
+      "in_days": 6
+     },
+     {
+      "order_no": "SO-2612-005",
+      "line_no": "1",
+      "model_no": "DM-L0603",
+      "gap": 800,
+      "due": "2026-12-16",
+      "in_days": 7
+     }
+    ]
+   },
+   "shipments_7d": {
+    "count": 5,
+    "qty": 860.0,
+    "amount": 676000.0,
+    "items": [
+     {
+      "no": "INV-2612-015",
+      "date": "2026-12-08",
+      "qty": 300.0,
+      "amount": 50400.0
+     },
+     {
+      "no": "INV-2612-014",
+      "date": "2026-12-07",
+      "qty": 80.0,
+      "amount": 148800.0
+     },
+     {
+      "no": "INV-2612-013",
+      "date": "2026-12-05",
+      "qty": 150.0,
+      "amount": 357000.0
+     },
+     {
+      "no": "INV-2612-012",
+      "date": "2026-12-04",
+      "qty": 200.0,
+      "amount": 47200.0
+     },
+     {
+      "no": "INV-2612-011",
+      "date": "2026-12-03",
+      "qty": 130.0,
+      "amount": 72600.0
+     }
+    ]
+   }
+  }
+ },
+ "GET /api/erp/dashboard/ai-report": {
+  "success": true,
+  "date": "2026-12-09",
+  "report": "## 产线质量\n- 今日良率 **94.7%**，跌破 95%，拖累的是 **DM-T2201**：今日 88.9%、近 3 日 93.3%，近 7 日一次通过率只有 91.8%。\n- 不良集中在东湖代工厂 2 号耐压工位，击穿件多数用的是恒拓磁材同一批磁芯 **HT-2611-07**，拿到 1 号工位交叉复测结果一致——**判断是磁芯批次问题，不是工位**。QI-2612-004 李工在跟。\n- **DM-L1210** 一周都在 94% 上下，DCR 超上限是老问题；3 件 Lm 负值是夹具接触不良，复测即可，别判废。\n\n## 交付风险\n- 逾期 3 项，最久是 **SO-2611-021 项1**（DM-L1210 缺 200，逾期 7 天），卡在 DCR 返工。\n- **利兹线是本月最大风险**：立丰线材 PO-2612-014 原定 12/15 到，对方口头推到 12/22。照此 DM-T2201 12/26 那波缺 30 台、12/31 那波缺 150 台。\n\n## 订单与出货\n近 7 天新增 4 单 ¥106.4 万，未交付 ¥298.8 万；出货 5 票 860 台、¥67.6 万。\n\n## 今日建议\n1. **王工**：今天拿到立丰书面交期，争取 12/18 前先发 1,500 米。\n2. **李工**：HT-2611-07 剩余 600 套先隔离，向恒拓要烧结记录。\n3. **周工**：定下 SO-2611-021 返工完成日，同步北岸储能。",
+  "generated_at": "2026-12-09T15:38:51.204+08:00"
+ },
+ "POST /api/erp/dashboard/ai-report": {
+  "success": true,
+  "date": "2026-12-09",
+  "report": "## 产线质量\n- 今日良率 **94.7%**，跌破 95%，拖累的是 **DM-T2201**：今日 88.9%、近 3 日 93.3%，近 7 日一次通过率只有 91.8%。\n- 不良集中在东湖代工厂 2 号耐压工位，击穿件多数用的是恒拓磁材同一批磁芯 **HT-2611-07**，拿到 1 号工位交叉复测结果一致——**判断是磁芯批次问题，不是工位**。QI-2612-004 李工在跟。\n- **DM-L1210** 一周都在 94% 上下，DCR 超上限是老问题；3 件 Lm 负值是夹具接触不良，复测即可，别判废。\n\n## 交付风险\n- 逾期 3 项，最久是 **SO-2611-021 项1**（DM-L1210 缺 200，逾期 7 天），卡在 DCR 返工。\n- **利兹线是本月最大风险**：立丰线材 PO-2612-014 原定 12/15 到，对方口头推到 12/22。照此 DM-T2201 12/26 那波缺 30 台、12/31 那波缺 150 台。\n\n## 订单与出货\n近 7 天新增 4 单 ¥106.4 万，未交付 ¥298.8 万；出货 5 票 860 台、¥67.6 万。\n\n## 今日建议\n1. **王工**：今天拿到立丰书面交期，争取 12/18 前先发 1,500 米。\n2. **李工**：HT-2611-07 剩余 600 套先隔离，向恒拓要烧结记录。\n3. **周工**：定下 SO-2611-021 返工完成日，同步北岸储能。",
+  "generated_at": "2026-12-09T15:38:51.204+08:00"
+ },
+ "GET /api/erp/dashboard/scheduler-status": {
+  "success": true,
+  "running": true,
+  "jobs": [
+   {
+    "id": "po_sync",
+    "next_run": "2026-12-09 15:48:00+08:00"
+   },
+   {
+    "id": "sync_production",
+    "next_run": "2026-12-09 15:50:00+08:00"
+   },
+   {
+    "id": "evening_reminder",
+    "next_run": "2026-12-09 17:30:00+08:00"
+   },
+   {
+    "id": "ai_report",
+    "next_run": "2026-12-10 08:00:00+08:00"
+   },
+   {
+    "id": "quality_patrol",
+    "next_run": "2026-12-10 08:10:00+08:00"
+   },
+   {
+    "id": "quality_plan",
+    "next_run": "2026-12-10 08:20:00+08:00"
+   },
+   {
+    "id": "daily_tasks",
+    "next_run": "2026-12-10 08:30:00+08:00"
+   }
+  ],
+  "last": {
+   "sync_production": {
+    "at": "2026-12-09T15:40:03.512+08:00",
+    "ok": true,
+    "detail": "新增 38 条测试记录"
+   },
+   "po_sync": {
+    "at": "2026-12-09T15:18:04.090+08:00",
+    "ok": true,
+    "detail": "在途 23 张，无变化"
+   },
+   "ai_report": {
+    "at": "2026-12-09T08:00:37.655+08:00",
+    "ok": true,
+    "detail": ""
+   },
+   "quality_patrol": {
+    "at": "2026-12-09T08:10:22.418+08:00",
+    "ok": true,
+    "detail": "1 份报告待签核"
+   },
+   "quality_plan": {
+    "at": "2026-12-09T08:20:09.771+08:00",
+    "ok": true,
+    "detail": ""
+   },
+   "daily_tasks": {
+    "at": "2026-12-09T08:30:15.034+08:00",
+    "ok": true,
+    "detail": "派工 7 条"
+   }
+  }
+ },
+ "GET /api/erp/asn/pending-count": {
+  "success": true,
+  "count": 2
+ },
+ "GET /api/erp/iqc/pending-count": {
+  "success": true,
+  "count": 3
+ },
+ "GET /api/erp/iqc/done-count": {
+  "success": true,
+  "count": 1
+ },
+ "GET /api/erp/procurement/live-count": {
+  "success": true,
+  "live": 23,
+  "no_due": 2
+ },
+ "GET /api/erp/podraft/pending-count": {
+  "success": true,
+  "count": 2
+ },
+ "GET /api/erp/quality-issues/open-count": {
+  "success": true,
+  "count": 9,
+  "open": 5,
+  "processing": 4
+ },
+ "GET /api/erp/quality-patrol/pending-count": {
+  "success": true,
+  "count": 1,
+  "alerts": 2
+ },
+ "GET /api/erp/inv/daily-check": {
+  "success": true
+ },
+ "GET /api/erp/assistant/sessions": {
+  "success": true,
+  "sessions": [
+   {
+    "id": "5f2c8e1a-3b7d-4e9a-a1c6-22d9b0e41209",
+    "session_id": "e46964bb-1cb9-529f-be86-48b740f77a68",
+    "title": "22kW 这个月还能发多少台？卡在哪？",
+    "kind": "erp",
+    "user_id": "demo-user",
+    "created_at": "2026-12-09T09:10:05+08:00",
+    "updated_at": "2026-12-09T09:18:30+08:00"
+   },
+   {
+    "id": "a83d1f60-9c2e-4b75-8e14-6f0b7c2d1208",
+    "session_id": "fcd2fd99-906b-5925-b3ca-34e40aeb0d55",
+    "title": "东湖 2 号耐压工位这两天老击穿，是工位的问题吗",
+    "kind": "erp",
+    "user_id": "demo-user",
+    "created_at": "2026-12-08T16:31:12+08:00",
+    "updated_at": "2026-12-08T16:40:17+08:00"
+   },
+   {
+    "id": "c41e9b27-5d8a-4f13-9b62-e7a0d3f81206",
+    "session_id": "7a3f016e-e0dc-52ec-b637-a25fade28db5",
+    "title": "明天例会，有哪些事要我拍板？",
+    "kind": "erp",
+    "user_id": "demo-user",
+    "created_at": "2026-12-06T20:15:30+08:00",
+    "updated_at": "2026-12-06T20:24:52+08:00"
+   },
+   {
+    "id": "0e7b3a95-f1c4-4a28-b5d9-3c6e8f201204",
+    "session_id": "3edbaa9c-d97b-50e9-95e1-34e944e56705",
+    "title": "DM-C0450 样品温升试验到哪一步了？",
+    "kind": "erp",
+    "user_id": "demo-user",
+    "created_at": "2026-12-04T11:20:44+08:00",
+    "updated_at": "2026-12-04T11:21:39+08:00"
+   },
+   {
+    "id": "9d6a2c48-7e1b-4c5f-a0e3-b8f4d1c91201",
+    "session_id": "f8f6fbbb-7880-5167-9b7f-bf30aeb3d878",
+    "title": "11 月各产品出货多少？",
+    "kind": "erp",
+    "user_id": "demo-user",
+    "created_at": "2026-12-01T09:05:18+08:00",
+    "updated_at": "2026-12-01T09:06:02+08:00"
+   }
+  ],
+  "me": {
+   "name": "赵总",
+   "email": "zhao@demo.example",
+   "roles": [
+    "admin",
+    "project",
+    "finance"
+   ],
+   "financial": true
+  }
+ },
+ "GET /api/erp/assistant/inquiries": {
+  "success": true,
+  "box": "inbox",
+  "items": [
+   {
+    "thread_no": "Q-20261209-004",
+    "from_name": "周工",
+    "from_email": "zhou@demo.example",
+    "to_name": "赵总",
+    "to_email": "zhao@demo.example",
+    "question": "远川能源 SO-2612-006 的 12/31 那批 150 台，利兹线和 PQ65 都悬着。要不要这周先给客户打个招呼？他们 1/5 前要货，我想周五前把口径定下来。",
+    "answer": null,
+    "status": "open",
+    "context_ref": "SO-2612-006",
+    "answered_at": null,
+    "created_at": "2026-12-09T14:12:36+08:00"
+   },
+   {
+    "thread_no": "Q-20261208-002",
+    "from_name": "孙姐",
+    "from_email": "sun@demo.example",
+    "to_name": "赵总",
+    "to_email": "zhao@demo.example",
+    "question": "北岸储能 11 月对账差 ¥18,600，是 INV-2611-027 里 60 台 DM-T1501 的单价：我们按 ¥1,860 开票，对方按 ¥1,550 对账。以哪个为准？",
+    "answer": "以 ¥1,860 为准。10 月签的价格确认函在王工那里，让他发给对方财务。",
+    "status": "answered",
+    "context_ref": "INV-2611-027",
+    "answered_at": "2026-12-08T17:46:10+08:00",
+    "created_at": "2026-12-08T15:30:02+08:00"
+   }
+  ],
+  "counts": {
+   "inbox_open": 1,
+   "outbox_answered": 1
+  }
+ },
+ "GET /api/erp/assistant/sessions/5f2c8e1a-3b7d-4e9a-a1c6-22d9b0e41209": {
+  "success": true,
+  "session": {
+   "id": "5f2c8e1a-3b7d-4e9a-a1c6-22d9b0e41209",
+   "session_id": "e46964bb-1cb9-529f-be86-48b740f77a68",
+   "title": "22kW 这个月还能发多少台？卡在哪？",
+   "kind": "erp",
+   "user_id": "demo-user",
+   "created_at": "2026-12-09T09:10:05+08:00",
+   "updated_at": "2026-12-09T09:18:30+08:00"
+  },
+  "messages": [
+   {
+    "id": "90b6216d-8bfa-5bab-a5eb-93a08ee14604",
+    "chat_session_id": "5f2c8e1a-3b7d-4e9a-a1c6-22d9b0e41209",
+    "role": "user",
+    "content": "22kW 这个月还能发多少台？卡在哪？",
+    "message_type": "text",
+    "card_data": null,
+    "created_at": "2026-12-09T09:10:05+08:00"
+   },
+   {
+    "id": "cecda740-79f3-5f98-a2fc-a3aa533849cc",
+    "chat_session_id": "5f2c8e1a-3b7d-4e9a-a1c6-22d9b0e41209",
+    "role": "assistant",
+    "content": "**DM-T2201 这个月还能发 420 台，计划 600 台，少 180 台。卡在利兹线，12/31 那波还叠了磁芯。**\n\n| 发货日 | 要发 | 料够发 | 这一波缺 | 缺什么 |\n|---|---|---|---|---|\n| 12/12 | 150 | 150 | 0 | — |\n| 12/19 | 150 | 150 | 0 | — |\n| 12/26 | 150 | 120 | 30 | 利兹线 2.5mm² |\n| 12/31 | 150 | 0 | 150 | 利兹线 2.5mm²、磁芯 PQ65 |\n\n- **利兹线**：前两波已经领料。仓库剩 1,800 米，每台 15 米，只够 12/26 那波 120 台。立丰线材 PO-2612-014 的 3,000 米原定 12/15 到，对方业务昨天在群里说推到 12/22；到了还要绕线、测试 4 天，12/26 那波用不上。\n- **磁芯 PQ65**：恒拓磁材 PO-2612-009 的 1,200 套下单 6 天还没回交期。\n- **先追立丰**。如果 12/18 前能先到 1,500 米，12/26 能补齐，12/31 能发 70 台，月底缺口从 180 降到 80（前提是 PQ65 在 12/24 前到）。\n\n我已经做了两件事：\n1. 起草了催货消息，**发给王工确认**（问询 Q-20261209-001），他同意后由他发给立丰，我不直接对外：\n\n> 立丰线材业务您好：PO-2612-014 利兹线 2.5mm² 3,000 米，我司 12/26 有一批 22kW 出货要用。能否 12/18 前先发 1,500 米、余量 12/22 到？请今天回复书面交期。——示例磁电 王工\n\n2. 明早 10:00 我再查一次这张单有没有回交期，有变化直接告诉你。",
+    "message_type": "text",
+    "card_data": {
+     "tools": [
+      "get_planning_summary",
+      "get_inventory",
+      "erp_get",
+      "search_messages",
+      "ask_colleague",
+      "schedule_task"
+     ]
+    },
+    "created_at": "2026-12-09T09:11:02+08:00"
+   },
+   {
+    "id": "afa8bd6e-0012-59a0-b237-ebb31f838926",
+    "chat_session_id": "5f2c8e1a-3b7d-4e9a-a1c6-22d9b0e41209",
+    "role": "user",
+    "content": "PQ65 那边呢？恒拓一般多久回交期？",
+    "message_type": "text",
+    "card_data": null,
+    "created_at": "2026-12-09T09:14:40+08:00"
+   },
+   {
+    "id": "4b90d5c4-8d8d-5f86-b3a0-a34df0505588",
+    "chat_session_id": "5f2c8e1a-3b7d-4e9a-a1c6-22d9b0e41209",
+    "role": "assistant",
+    "content": "**不正常。** 恒拓近半年 9 张单，下单到回交期平均 2.6 天，最慢一次 4 天；PO-2612-009 已经 6 天没回。\n\n- 群里能找到的线索：恒拓业务 12/04 提过一句「PQ65 的压机在检修」，之后没有下文，大概率是这个。\n- PQ65 目前只有恒拓一家承认，**没有二供**，这条线断了就是整波停。\n- 库存 PQ65 还有 150 套，刚够 12/26 那波；12/31 那波的 150 套全靠这张单。\n\n建议王工今天电话问两件事：压机哪天修好；能不能先从恒拓仓库的现货里调 150 套给 12/31。这两个问题我已经追加到刚才给王工的问询里了。",
+    "message_type": "text",
+    "card_data": {
+     "tools": [
+      "erp_get",
+      "search_messages",
+      "ask_colleague"
+     ]
+    },
+    "created_at": "2026-12-09T09:15:21+08:00"
+   },
+   {
+    "id": "9f361b89-ce89-5164-8261-51480c7a539f",
+    "chat_session_id": "5f2c8e1a-3b7d-4e9a-a1c6-22d9b0e41209",
+    "role": "user",
+    "content": "好。12/31 那波先别跟远川说，等王工回复再定。",
+    "message_type": "text",
+    "card_data": null,
+    "created_at": "2026-12-09T09:18:03+08:00"
+   },
+   {
+    "id": "e8c11827-d31b-595d-ab29-0b5e239831e5",
+    "chat_session_id": "5f2c8e1a-3b7d-4e9a-a1c6-22d9b0e41209",
+    "role": "assistant",
+    "content": "好，12/31 那波先不对外。\n\n- 王工回复后，我按新交期重算这张表发你。\n- 明早 10:00 如果立丰还没给书面交期，我会提醒你定要不要提前跟远川能源打招呼——他们 1/5 前要货（SO-2612-006），留给沟通的时间不多。",
+    "message_type": "text",
+    "card_data": {
+     "tools": [
+      "schedule_task"
+     ]
+    },
+    "created_at": "2026-12-09T09:18:30+08:00"
+   }
+  ]
+ },
+ "GET /api/erp/assistant/sessions/a83d1f60-9c2e-4b75-8e14-6f0b7c2d1208": {
+  "success": true,
+  "session": {
+   "id": "a83d1f60-9c2e-4b75-8e14-6f0b7c2d1208",
+   "session_id": "fcd2fd99-906b-5925-b3ca-34e40aeb0d55",
+   "title": "东湖 2 号耐压工位这两天老击穿，是工位的问题吗",
+   "kind": "erp",
+   "user_id": "demo-user",
+   "created_at": "2026-12-08T16:31:12+08:00",
+   "updated_at": "2026-12-08T16:40:17+08:00"
+  },
+  "messages": [
+   {
+    "id": "a8d206ec-506e-5327-8a31-f5383739c610",
+    "chat_session_id": "a83d1f60-9c2e-4b75-8e14-6f0b7c2d1208",
+    "role": "user",
+    "content": "东湖 2 号耐压工位这两天老击穿，是工位的问题吗？",
+    "message_type": "text",
+    "card_data": null,
+    "created_at": "2026-12-08T16:31:12+08:00"
+   },
+   {
+    "id": "dc402447-cc67-59f6-aea7-6157d9179af7",
+    "chat_session_id": "a83d1f60-9c2e-4b75-8e14-6f0b7c2d1208",
+    "role": "assistant",
+    "content": "**不像是工位，更像是磁芯批次。**\n\n| 工位 | 测试台数 | 一次通过 | 耐压击穿 |\n|---|---|---|---|\n| 东湖 1 号耐压 | 186 | 97.8% | 1 |\n| 东湖 2 号耐压 | 171 | 85.4% | 17 |\n| 南桥 耐压 | 139 | 96.4% | 0 |\n\n- 2 号工位击穿的 17 台里，15 台用的是恒拓磁材 **HT-2611-07** 这一批磁芯；同一时段 2 号工位测别的批次，一次通过都在 96% 以上。\n- 把 2 号挂掉的件拿到 1 号工位交叉复测，结果一致：10 台复测合格，7 台仍然击穿。2 号工位 12/01 刚做过校准，记录正常。\n- HT-2611-07 来料时 IQC 只抽了外观和尺寸，没测 AL 值和表面绝缘，这是漏点。\n\n建议：这批磁芯剩下的先隔离，2 号工位照常用。",
+    "message_type": "text",
+    "card_data": {
+     "tools": [
+      "get_test_summary",
+      "compare_test_stations",
+      "get_test_records",
+      "erp_get"
+     ]
+    },
+    "created_at": "2026-12-08T16:32:40+08:00"
+   },
+   {
+    "id": "10396480-2a70-5b88-bb5c-8c8367e66b54",
+    "chat_session_id": "a83d1f60-9c2e-4b75-8e14-6f0b7c2d1208",
+    "role": "user",
+    "content": "那开个议题，让李工跟。",
+    "message_type": "text",
+    "card_data": null,
+    "created_at": "2026-12-08T16:38:55+08:00"
+   },
+   {
+    "id": "b5177b83-b9ac-5c16-a099-1d013c3cd64a",
+    "chat_session_id": "a83d1f60-9c2e-4b75-8e14-6f0b7c2d1208",
+    "role": "assistant",
+    "content": "已开 **QI-2612-004**「恒拓 HT-2611-07 磁芯致 DM-T2201 耐压击穿」，负责人李工。\n\n挂进去的证据：\n- 2 号工位 17 台击穿件的测试记录（含 1 号工位交叉复测结果）\n- HT-2611-07 的来料检验单（只验了外观、尺寸）\n\n议题里写了下一步：隔离剩余 600 套；向恒拓要这批的烧结记录；IQC 对这一批补测 AL 值。李工那边会收到通知。",
+    "message_type": "text",
+    "card_data": {
+     "tools": [
+      "get_quality_issues",
+      "ensure_quality_issue",
+      "attach_file_to_issue"
+     ]
+    },
+    "created_at": "2026-12-08T16:40:17+08:00"
+   }
+  ]
+ },
+ "GET /api/erp/assistant/sessions/c41e9b27-5d8a-4f13-9b62-e7a0d3f81206": {
+  "success": true,
+  "session": {
+   "id": "c41e9b27-5d8a-4f13-9b62-e7a0d3f81206",
+   "session_id": "7a3f016e-e0dc-52ec-b637-a25fade28db5",
+   "title": "明天例会，有哪些事要我拍板？",
+   "kind": "erp",
+   "user_id": "demo-user",
+   "created_at": "2026-12-06T20:15:30+08:00",
+   "updated_at": "2026-12-06T20:24:52+08:00"
+  },
+  "messages": [
+   {
+    "id": "fdb5b756-5c12-5c4c-9210-6c64ee4d3104",
+    "chat_session_id": "c41e9b27-5d8a-4f13-9b62-e7a0d3f81206",
+    "role": "user",
+    "content": "明天例会，有哪些事要我拍板？",
+    "message_type": "text",
+    "card_data": null,
+    "created_at": "2026-12-06T20:15:30+08:00"
+   },
+   {
+    "id": "d64b13f3-9666-56ec-be99-ba8ede88f737",
+    "chat_session_id": "c41e9b27-5d8a-4f13-9b62-e7a0d3f81206",
+    "role": "assistant",
+    "content": "三件需要你定，其他都是同步进度：\n\n1. **DM-L1210 那 200 台 DCR 超上限怎么处理**（SO-2611-021，北岸储能）。返工换线每台约 ¥38、要 3 天；报废损失约 ¥3.1 万。李工建议返工，但交期会再拖 3 天——要不要先跟北岸说？\n2. **利兹线要不要开二供**。立丰今年第 4 次延期，本月 PO-2612-014 又有风险。陈工手上有一家备选的样品，但承认要 3–4 周，只能解决 1 月以后。\n3. **DM-C0450 的 DFMEA 评审是否照常 12/10（周四）开**。温升试验报告陈工还没交，硬开会缺关键输入。\n\n上周定的 9 件事：7 件关闭，2 件逾期，都在王工名下（嘉禾五金支架补货、永泰绝缘报价）。",
+    "message_type": "text",
+    "card_data": {
+     "tools": [
+      "get_daily_facts",
+      "list_tasks",
+      "get_quality_issues",
+      "get_planning_summary"
+     ]
+    },
+    "created_at": "2026-12-06T20:16:48+08:00"
+   },
+   {
+    "id": "f6677074-8716-59f1-b432-de67c2750f34",
+    "chat_session_id": "c41e9b27-5d8a-4f13-9b62-e7a0d3f81206",
+    "role": "user",
+    "content": "1 返工，先跟北岸说。2 先让陈工把样品送测。3 照常开，报告周三前交。",
+    "message_type": "text",
+    "card_data": null,
+    "created_at": "2026-12-06T20:24:10+08:00"
+   },
+   {
+    "id": "8bd34df2-afce-597c-9882-f8d0072257d9",
+    "chat_session_id": "c41e9b27-5d8a-4f13-9b62-e7a0d3f81206",
+    "role": "assistant",
+    "content": "记下了，登记了 3 个任务：\n\n| 任务 | 负责人 | 截止 |\n|---|---|---|\n| SO-2611-021 返工 200 台，通知北岸储能新交期 | 周工 | 12/08 |\n| 利兹线备选供应商样品送测 | 陈工 | 12/18 |\n| DM-C0450 温升试验报告归档 | 陈工 | 12/09 |\n\n例会上我按这个顺序过，王工那 2 件逾期我会在会前私聊提醒他。",
+    "message_type": "text",
+    "card_data": {
+     "tools": [
+      "get_task_options",
+      "add_task"
+     ]
+    },
+    "created_at": "2026-12-06T20:24:52+08:00"
+   }
+  ]
+ },
+ "GET /api/erp/assistant/sessions/0e7b3a95-f1c4-4a28-b5d9-3c6e8f201204": {
+  "success": true,
+  "session": {
+   "id": "0e7b3a95-f1c4-4a28-b5d9-3c6e8f201204",
+   "session_id": "3edbaa9c-d97b-50e9-95e1-34e944e56705",
+   "title": "DM-C0450 样品温升试验到哪一步了？",
+   "kind": "erp",
+   "user_id": "demo-user",
+   "created_at": "2026-12-04T11:20:44+08:00",
+   "updated_at": "2026-12-04T11:21:39+08:00"
+  },
+  "messages": [
+   {
+    "id": "5236cc07-baaf-5b25-ae87-d517f653ed11",
+    "chat_session_id": "0e7b3a95-f1c4-4a28-b5d9-3c6e8f201204",
+    "role": "user",
+    "content": "DM-C0450 样品温升试验到哪一步了？",
+    "message_type": "text",
+    "card_data": null,
+    "created_at": "2026-12-04T11:20:44+08:00"
+   },
+   {
+    "id": "81355284-6228-5a4c-92de-20ad188f32f6",
+    "chat_session_id": "0e7b3a95-f1c4-4a28-b5d9-3c6e8f201204",
+    "role": "assistant",
+    "content": "做了 2 台，还差 1 台，报告还没出。\n\n| 样品 | 条件 | 绕组最高 | 磁芯最高 | 判定 |\n|---|---|---|---|---|\n| #1 | 满载 2h，环境 40°C | 96.2°C | 91.5°C | 合格（限值 115°C） |\n| #2 | 满载 2h，环境 40°C | 98.7°C | 93.0°C | 合格 |\n| #3 | — | — | — | 未做 |\n\n- #3 在等明川电子的测试 PCB，12/05 到。\n- 技术文档中心里 DM-C0450 还缺两份：温升报告、绝缘耐压报告。DFMEA 评审要用这两份，建议评审前一天截止。",
+    "message_type": "text",
+    "card_data": {
+     "tools": [
+      "get_product_dossier",
+      "get_test_records",
+      "get_technical_documents"
+     ]
+    },
+    "created_at": "2026-12-04T11:21:39+08:00"
+   }
+  ]
+ },
+ "GET /api/erp/assistant/sessions/9d6a2c48-7e1b-4c5f-a0e3-b8f4d1c91201": {
+  "success": true,
+  "session": {
+   "id": "9d6a2c48-7e1b-4c5f-a0e3-b8f4d1c91201",
+   "session_id": "f8f6fbbb-7880-5167-9b7f-bf30aeb3d878",
+   "title": "11 月各产品出货多少？",
+   "kind": "erp",
+   "user_id": "demo-user",
+   "created_at": "2026-12-01T09:05:18+08:00",
+   "updated_at": "2026-12-01T09:06:02+08:00"
+  },
+  "messages": [
+   {
+    "id": "31dca4d9-85f5-5fb7-9412-8785386a3631",
+    "chat_session_id": "9d6a2c48-7e1b-4c5f-a0e3-b8f4d1c91201",
+    "role": "user",
+    "content": "11 月各产品出货多少？",
+    "message_type": "text",
+    "card_data": null,
+    "created_at": "2026-12-01T09:05:18+08:00"
+   },
+   {
+    "id": "f15f3366-7355-5255-a92a-638055d83d2f",
+    "chat_session_id": "9d6a2c48-7e1b-4c5f-a0e3-b8f4d1c91201",
+    "role": "assistant",
+    "content": "11 月出货 **2,750 台、¥222.4 万**（已剔除撤销的 INV-2611-019）。\n\n| 产品 | 出货（台） | 金额 |\n|---|---|---|\n| DM-T2201 | 620 | ¥1,475,600 |\n| DM-T1501 | 210 | ¥390,600 |\n| DM-L0603 | 1,400 | ¥235,200 |\n| DM-L1210 | 520 | ¥122,720 |\n| **合计** | **2,750** | **¥2,224,120** |\n\n- 比 10 月（2,410 台）多 14%，增量基本都是 DM-T2201。\n- 青石充电一家占金额 46%，客户集中度偏高。\n- 系统里没有回款数据，回款情况要问孙姐。",
+    "message_type": "text",
+    "card_data": {
+     "tools": [
+      "get_customer_shipments",
+      "get_sales_invoices"
+     ]
+    },
+    "created_at": "2026-12-01T09:06:02+08:00"
+   }
+  ]
+ }
+}
