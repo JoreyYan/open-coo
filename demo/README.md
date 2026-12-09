@@ -30,6 +30,15 @@ In the demo the answers are scripted; in a real deployment the model calls ERP t
 
 Open <http://127.0.0.1:6001/feishu> to watch a day of the AI COO in the team chat (morning dispatch, progress replies, an issue opened from a group photo, the evening follow-up). `?scene=ops` shows it alerting on the production line and shipping a fix to its own ERP.
 
+## 在线版 / Online
+
+<https://open-coo-demo.vercel.app>(前端)和 <https://open-coo-demo-api.vercel.app>(假后端)就是这个目录部署出来的。
+
+想部署一份自己的:
+1. 在 `demo/` 里 `vercel deploy --prod`(有 `vercel.json` 和 `api/index.mjs`,整个假后端是一个函数);
+2. 把 `site_config.demo.json` 复制成 `frontend/soai-frontend/site_config.json`,`API_BASE_URL` 改成上一步的地址;
+3. 在 `frontend/soai-frontend/` 里 `vercel deploy --prod --build-env NEXT_PUBLIC_API_URL=<上一步的地址>`。
+
 ## 它是怎么做的 / How it works
 
 | 文件 | 作用 |

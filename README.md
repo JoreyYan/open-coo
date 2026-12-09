@@ -12,7 +12,11 @@
   <a href="https://github.com/JoreyYan/open-coo/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/JoreyYan/open-coo/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Python" src="https://img.shields.io/badge/python-3.11%20%7C%203.12-3776ab">
   <img alt="Next.js" src="https://img.shields.io/badge/Next.js-15-black">
-  <a href="demo/"><img alt="Try the demo" src="https://img.shields.io/badge/demo-no%20accounts%20needed-brightgreen"></a>
+  <a href="https://open-coo-demo.vercel.app"><img alt="Live demo" src="https://img.shields.io/badge/live%20demo-open-brightgreen"></a>
+</p>
+
+<p align="center">
+  <b><a href="https://open-coo-demo.vercel.app">▶ Live demo</a></b> · <a href="https://open-coo-demo.vercel.app/feishu">A day in Feishu</a> · <a href="https://open-coo-demo.vercel.app/feishu?scene=ops">Watching the line</a>
 </p>
 
 <p align="center">
@@ -38,7 +42,7 @@ The AI COO, "大飞 / David Zhang", lives in the team's Feishu (Lark) chats. A n
 | **10:52** | The owner says "stop using that batch". It tells the subcontractor and files the delivery receipt under the issue. |
 | **17:30** | Before the end of the day it DMs only what is overdue or due today, and asks for an update, not a new date. |
 
-The message formats come from the real templates in [`coo/remind.py`](coo/remind.py) and [`coo/agent.py`](coo/agent.py). The picture is a mock-up with made-up data; run `node demo/server.mjs` and open <http://127.0.0.1:6001/feishu> to watch it play.
+The message formats come from the real templates in [`coo/remind.py`](coo/remind.py) and [`coo/agent.py`](coo/agent.py). The picture is a mock-up with made-up data; [watch it play here](https://open-coo-demo.vercel.app/feishu).
 
 ## It watches the line, and fixes its own ERP
 
@@ -62,13 +66,15 @@ The fence it works inside, in `dsh/erp_evolver.py`:
 
 It can also register small "live watchers" of its own: read-only probes that cannot open network connections, spawn processes or read environment variables.
 
-To watch this scene play with made-up data: `node demo/server.mjs`, then open <http://127.0.0.1:6001/feishu?scene=ops>.
+[Watch this scene play](https://open-coo-demo.vercel.app/feishu?scene=ops) (made-up data).
 
 It does not make up numbers. **Facts come from the ERP, judgement comes from the model.** When it wants to change something in the ERP it prepares the write, a human confirms, and it reads back a receipt.
 
-## Try it in two minutes
+## Try it
 
-No database, no Feishu, no LLM key, no accounts. Everything is made-up data for a fictional company.
+**Online:** <https://open-coo-demo.vercel.app>. Sign in with any email and password. Everything is made-up data for a fictional company.
+
+**On your machine, in two minutes** (no database, no Feishu, no LLM key, no accounts):
 
 ```bash
 git clone https://github.com/JoreyYan/open-coo.git

@@ -10,7 +10,11 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
   <a href="https://github.com/JoreyYan/open-coo/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/JoreyYan/open-coo/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="demo/"><img alt="演示" src="https://img.shields.io/badge/演示-不需要任何账号-brightgreen"></a>
+  <a href="https://open-coo-demo.vercel.app"><img alt="在线演示" src="https://img.shields.io/badge/在线演示-打开-brightgreen"></a>
+</p>
+
+<p align="center">
+  <b><a href="https://open-coo-demo.vercel.app">▶ 在线演示</a></b> · <a href="https://open-coo-demo.vercel.app/feishu">飞书里的一天</a> · <a href="https://open-coo-demo.vercel.app/feishu?scene=ops">盯产线、自己改 ERP</a>
 </p>
 
 <p align="center">
@@ -36,7 +40,7 @@ AI COO "大飞"（David Zhang）住在团队的飞书里。普通的一天：
 | **10:52** | 负责人说"先停用这批"，它去通知代工厂，把发送回执记在议题下。 |
 | **17:30** | 收工前只提逾期和今天到期的，请人同步进展，不逼人改日期。 |
 
-消息格式取自代码里真实的模板（[`coo/remind.py`](coo/remind.py)、[`coo/agent.py`](coo/agent.py)）。图是仿制的聊天界面加虚构数据；运行 `node demo/server.mjs` 后打开 <http://127.0.0.1:6001/feishu> 可以看它自动播放。
+消息格式取自代码里真实的模板（[`coo/remind.py`](coo/remind.py)、[`coo/agent.py`](coo/agent.py)）。图是仿制的聊天界面加虚构数据；[在这里看它自动播放](https://open-coo-demo.vercel.app/feishu)。
 
 ## 它自己盯产线，自己改 ERP
 
@@ -60,13 +64,15 @@ AI COO "大飞"（David Zhang）住在团队的飞书里。普通的一天：
 
 它还能给自己挂"常驻探针"：只读的小检查，不能联网、不能起子进程、不能读环境变量。
 
-想看这一段自动播放（虚构数据）：`node demo/server.mjs`，然后打开 <http://127.0.0.1:6001/feishu?scene=ops>。
+[在这里看这一段自动播放](https://open-coo-demo.vercel.app/feishu?scene=ops)（虚构数据）。
 
 它不编数字。**事实归 ERP，判断归助手。** 要改 ERP 里的东西，它先准备好操作，人点确认，再读回执。
 
-## 两分钟试用
+## 试用
 
-不需要数据库、飞书、大模型或任何账号。数据是一家虚构公司"示例磁电"的，全是编的。
+**在线：** <https://open-coo-demo.vercel.app>，随便输个邮箱和密码登录。数据是一家虚构公司"示例磁电"的，全是编的。（国内个别网络打不开 vercel.app 时，用下面的本机方式。）
+
+**本机两分钟**（不需要数据库、飞书、大模型或任何账号）：
 
 ```bash
 git clone https://github.com/JoreyYan/open-coo.git

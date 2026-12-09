@@ -1,0 +1,7 @@
+{
+  "name": "open-coo-demo-api",
+  "private": true,
+  "type": "module",
+  "description": "open-coo 演示后端(假数据)。本机: node server.mjs;部署到 Vercel: 在这个目录里 vercel deploy",
+  "engines": { "node": ">=18" }
+}

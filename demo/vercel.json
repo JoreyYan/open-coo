@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }],
+  "functions": {
+    "api/index.mjs": {
+      "includeFiles": "{server.mjs,chat_scripts.json,feishu.html,fixtures/**}",
+      "maxDuration": 60
+    }
+  }
+}

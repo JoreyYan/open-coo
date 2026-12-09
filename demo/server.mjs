@@ -102,6 +102,11 @@ function sendJson(res, status, body) {
 }
 
 function readBody(req) {
+  // 部署在 Vercel 上时,平台可能已经把请求体解析好放在 req.body 里(流已经读完了)
+  if (req.body !== undefined && req.body !== null) {
+    if (typeof req.body === 'object' && !Buffer.isBuffer(req.body)) return Promise.resolve(req.body)
+    try { return Promise.resolve(JSON.parse(String(req.body)) || {}) } catch { return Promise.resolve({}) }
+  }
   return new Promise((resolve) => {
     let raw = ''
     req.on('data', (c) => (raw += c))
