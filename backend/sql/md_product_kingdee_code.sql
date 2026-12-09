@@ -6,7 +6,7 @@
 --   ZZ-H2500011 切换式谐振电源半成品(22kW,客户料号 M12-000235) → 50010001
 --   ZZ-H2500031 CMCDMC(M22-000394)                              → 50030001  金蝶里还有第二版 50030005,换版时改这里
 --   ZZ-L2500031 HVCMC(M22-000395)                               → 50030002
---   ZZ-T260048A 450D-15kw 变压器                                  → 50020003
+--   ZZ-T250014A 乐马15KW变压器(450D)                              → 50020003
 
 alter table public.md_product add column if not exists kingdee_code text;
 do $$ begin
@@ -20,6 +20,8 @@ end $$;
 update public.md_product set kingdee_code = '50010001' where part_no = 'ZZ-H2500011' and name = '切换式谐振电源半成品' and kingdee_code is null;
 update public.md_product set kingdee_code = '50030001' where part_no = 'ZZ-H2500031' and kingdee_code is null;
 update public.md_product set kingdee_code = '50030002' where part_no = 'ZZ-L2500031' and kingdee_code is null;
-update public.md_product set kingdee_code = '50020003' where part_no = 'ZZ-T260048A' and kingdee_code is null;
+-- 2026-12-09 改挂:金蝶 0300063880 用的 50020003,在 SOAI 是「乐马15KW变压器」ZZ-T250014A,不是 450D-15kw 那条 ZZ-T260048A
+update public.md_product set kingdee_code = null where part_no = 'ZZ-T260048A' and kingdee_code = '50020003';
+update public.md_product set kingdee_code = '50020003' where part_no = 'ZZ-T250014A' and kingdee_code is null;
 
 notify pgrst, 'reload schema';
