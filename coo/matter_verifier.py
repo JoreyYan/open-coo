@@ -12,7 +12,7 @@ ERP_READ_PATHS = frozenset({'/api/erp/deploy/stations', '/api/erp/deploy/params'
 RECORD_TABLES = frozenset({'iqc_inspection', 'supplier_asn', 'subitem_application', 'tech_doc',
     'product_specs', 'quality_issue', 'quality_goal', 'quality_patrol', 'md_product', 'md_subitem', 'md_supplier', 'md_customer',
     'purchase_order', 'purchase_order_item', 'erp_po', 'erp_po_item', 'bom_position', 'bom_position_subitem',
-    'erp_record', 'ww_order', 'production_test', 'loadtest_runs', 'supplier_contact', 'inv_movement', 'mail_work_source'})
+    'erp_record', 'ww_order', 'test_records', 'loadtest_runs', 'supplier_contact', 'inv_movement', 'mail_work_source'})
 
 
 class EvidenceUnavailable(ValueError):
