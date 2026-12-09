@@ -12,6 +12,117 @@ import { usePathname } from 'next/navigation'
 import { useAuth } from '@/contexts/AuthContext'
 import { ChevronDown, LogOut } from 'lucide-react'
 import { SITE, LOGO_TEXT } from '@/lib/site'
+import { useLocale } from '@/lib/i18n'
+
+const EN_LABELS: Record<string, string> = {
+  // Groups
+  '订单交付': 'Orders & Delivery',
+  '生产品质': 'Production & Quality',
+  '采购供应': 'Procurement & Supply',
+  '仓库': 'Warehouse',
+  '项目研发': 'Projects & R&D',
+  '财务中心': 'Finance',
+  '设置': 'Settings',
+  // Sections
+  '订单与出货': 'Orders & Shipping',
+  '交付与计划': 'Delivery & Planning',
+  '基础资料': 'Master Data',
+  '测试': 'Testing',
+  '生产': 'Production',
+  '品质': 'Quality',
+  '采购': 'Purchasing',
+  '供应商': 'Suppliers',
+  '研发采购': 'R&D Purchasing',
+  '出入库': 'Inbound & Outbound',
+  '库存': 'Inventory',
+  // Items
+  '订单列表': 'Sales Orders',
+  '新建订单': 'New Order',
+  '出货单列表（INVOICE / PL）': 'Invoices / Packing Lists',
+  '新建出货单': 'New Invoice',
+  '报价记录': 'Quotes',
+  '新建报价': 'New Quote',
+  '交付计划': 'Delivery Plan',
+  '历史INV关联': 'Historical INV Link',
+  '物料规划（MRP）': 'Material Planning (MRP)',
+  'Forecast · 物料需求': 'Forecast · Material Demand',
+  '交付就绪度': 'Delivery Readiness',
+  '产品统筹': 'Product Overview',
+  '客户与收货地址': 'Customers & Addresses',
+  '出货主体': 'Shippers / Sellers',
+  '产品型号': 'Product Models',
+  '子件资料': 'Subitems',
+  '产线数据': 'Line Data',
+  '拉载测试': 'Load Test',
+  'PD局放测试': 'PD Partial Discharge',
+  'PD线上配方': 'PD Online Recipes',
+  '磁芯追溯': 'Core Traceability',
+  '产品参数库': 'Product Parameter Lib',
+  '工位参数下发': 'Station Deploy',
+  '测试数据同步': 'Test Data Sync',
+  '软件下载': 'Software Downloads',
+  '产线合规检查': 'Line Compliance',
+  '全检': 'Full Inspection',
+  'IQC来料检验': 'IQC Inspection',
+  '检验标准配置': 'IQC Standards',
+  '品质异常单': 'Quality Issues',
+  '数据巡航': 'Quality Patrol',
+  '品质目标': 'Quality Goals',
+  '技术文档中心': 'Tech Docs',
+  '原材料子件承认申请': 'Subitem Approval',
+  '采购看板': 'Procurement Board',
+  '单价列表': 'Unit Prices',
+  '采购对账': 'PO Reconciliation',
+  '审批中心': 'Approval Center',
+  '新建请购草单': 'New Requisition',
+  '采购下单': 'Create PO',
+  '委外工单列表': 'Subcontract Orders',
+  '开委外生成单': 'New Subcontract Order',
+  '供应商列表（对账主数据）': 'Suppliers (Recon)',
+  '到货预告（供应商门户）': 'ASN (Supplier Portal)',
+  '供应商账号管理': 'Supplier Accounts',
+  '委外对账': 'Subcontract Recon',
+  '研发物料采购': 'R&D Purchases',
+  '入库记录': 'Inbound Records',
+  '新建入库': 'New Inbound',
+  '检验后入库': 'Inbound from IQC',
+  '返工返回入库': 'Rework Return Inbound',
+  '出库记录': 'Outbound Records',
+  '新建出库申请': 'New Outbound',
+  '实时库存': 'Current Inventory',
+  '不良品库存': 'NG Inventory',
+  '库存历史回溯': 'Inventory Analysis',
+  '项目管理': 'Projects',
+  'COO 任务看板': 'COO Task Board',
+  '大飞周会主持台': 'Weekly Meeting Host',
+  '系统物料列表': 'Material List',
+  '研发进度': 'R&D Progress',
+  '成品料号申请': 'Product Code Request',
+  'BOM绑定': 'BOM Binding',
+  'BOM列表': 'BOM List',
+  '财务总览': 'Finance Overview',
+  '往来对账 · 应收（客户）': 'AR Recon (Customers)',
+  '往来对账 · 应付（供应商）': 'AP Recon (Suppliers)',
+  '出货单（INVOICE / PL）': 'Invoices / PL',
+  '供应商列表（账期主数据）': 'Suppliers (Terms)',
+  '权限管理': 'Roles & Permissions',
+  'AI 私聊回执': 'AI DM Receipts',
+  // Badges & controls
+  '待检验 + 新异常': 'Pending IQC + Open Issues',
+  '处理中 + 待签核': 'In Progress + Pending Patrol',
+  '待审批草单 + 待处理到货预告': 'Pending PO Drafts + ASNs',
+  '在途采购单': 'Open POs',
+  '未回复交期': 'No ETA Reply',
+  'IQC已完成待入库': 'IQC Done · Pending Inbound',
+  '待检验': 'Pending IQC',
+  '开启': 'Open',
+  '处理中': 'In Progress',
+  '待签核的巡航报告': 'Pending Patrol Reports',
+  '待审批草单': 'Pending PO Drafts',
+  '待处理到货预告': 'Pending ASNs',
+  '退出登录': 'Sign out',
+  '登出': 'Sign out',
+}
 
 interface NavItem { label: string; href: string }
 interface NavSection { title?: string; items: NavItem[] }
@@ -215,6 +326,8 @@ function activeGroupLabel(pathname: string): string {
 export default function ErpNav() {
   const pathname = usePathname() || ''
   const { user, signOut } = useAuth()
+  const [locale, setLocale] = useLocale()
+  const tr = (s: string) => (locale === 'en' ? EN_LABELS[s] || s : s)
   const [open, setOpen] = useState<string | null>(null)
   const [menuPos, setMenuPos] = useState({ left: 0, top: 48 })
   const barRef = useRef<HTMLDivElement>(null)
@@ -293,7 +406,7 @@ export default function ErpNav() {
 
   const Badge = ({ n, cls, title }: { n: number; cls: string; title: string }) =>
     n > 0 ? (
-      <span title={title}
+      <span title={tr(title)}
         className={`min-w-[18px] h-[18px] px-1 rounded-full ${cls} text-white text-[10px] font-bold flex items-center justify-center`}>
         {n > 99 ? '99+' : n}
       </span>
@@ -347,7 +460,7 @@ export default function ErpNav() {
                 onClick={e => toggle(g.label, e)}
                 className={`h-full px-2.5 text-sm flex items-center gap-1 border-b-2 transition-colors whitespace-nowrap shrink-0
                   ${isActive ? 'border-blue-600 text-blue-700 font-medium' : 'border-transparent text-slate-600 hover:text-slate-900'}`}>
-                {g.label}
+                {tr(g.label)}
                 {(groupBadges[g.label] || []).map((b, i) => <Badge key={i} {...b} />)}
                 <ChevronDown className={`h-3.5 w-3.5 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
               </button>
@@ -361,7 +474,7 @@ export default function ErpNav() {
             {openGroup.sections.map((sec, si) => (
               <div key={si} className="min-w-[200px]">
                 {sec.title && (
-                  <div className="px-4 pt-1 pb-1 text-[11px] font-medium text-slate-400 tracking-wide">{sec.title}</div>
+                  <div className="px-4 pt-1 pb-1 text-[11px] font-medium text-slate-400 tracking-wide">{tr(sec.title)}</div>
                 )}
                 {sec.items.map(it => {
                   const h = it.href.split('?')[0]
@@ -370,7 +483,7 @@ export default function ErpNav() {
                     <Link key={it.href} href={it.href}
                       className={`px-4 py-1.5 text-sm whitespace-nowrap flex items-center gap-1.5
                         ${cur ? 'bg-blue-50 text-blue-700 font-medium' : 'text-slate-700 hover:bg-slate-50'}`}>
-                      {it.label}
+                      {tr(it.label)}
                       {itemBadges(it.href).map((b, i) => <Badge key={i} {...b} />)}
                     </Link>
                   )
@@ -381,6 +494,14 @@ export default function ErpNav() {
         )}
 
         <div className="flex items-center gap-2 shrink-0 ml-2">
+          <button
+            type="button"
+            onClick={() => setLocale(locale === 'zh' ? 'en' : 'zh')}
+            title={locale === 'zh' ? 'Switch to English' : '切换为中文'}
+            className="text-xs font-medium text-slate-500 hover:text-slate-900 px-1.5 py-1 rounded hover:bg-slate-100"
+          >
+            {locale === 'zh' ? 'EN' : '中文'}
+          </button>
           <span className="text-xs text-slate-500 hidden xl:inline">{email}</span>
           <span className="w-7 h-7 rounded-full bg-slate-200 text-slate-600 text-xs font-medium flex items-center justify-center uppercase"
             title={email}>
@@ -389,9 +510,9 @@ export default function ErpNav() {
           <button
             onClick={async () => { await signOut(); window.location.href = '/login' }}
             className="flex items-center gap-1 text-xs text-slate-400 hover:text-red-600 px-1.5 py-1 rounded hover:bg-red-50"
-            title="退出登录">
+            title={tr('退出登录')}>
             <LogOut className="h-3.5 w-3.5" />
-            <span className="hidden xl:inline">登出</span>
+            <span className="hidden xl:inline">{tr('登出')}</span>
           </button>
         </div>
       </div>
