@@ -23,6 +23,13 @@ Click "大飞" in the bottom-right corner and ask:
 演示里的回答是写好的剧本(`chat_scripts.json`),真实部署里是模型调用 ERP 工具现查现答。
 In the demo the answers are scripted; in a real deployment the model calls ERP tools live.
 
+## 飞书里的一天 / A day in Feishu
+
+演示后端起来以后打开 <http://127.0.0.1:6001/feishu>:大飞早上给每个人私聊派活、同事回复后记进展、群里看到不良品照片开议题、收工前催办,自动播放。
+加 `?static=1` 一次看全部。消息格式照代码里真实的模板写(`coo/remind.py`、`coo/agent.py`),聊天界面是仿的。
+
+Open <http://127.0.0.1:6001/feishu> to watch a day of the AI COO in the team chat (morning dispatch, progress replies, an issue opened from a group photo, the evening follow-up).
+
 ## 它是怎么做的 / How it works
 
 | 文件 | 作用 |
@@ -33,5 +40,6 @@ In the demo the answers are scripted; in a real deployment the model calls ERP t
 | `chat_scripts.json` | 助手对话的剧本,按关键词挑一段,用和真后端一样的流式格式吐出来 |
 | `site_config.demo.json` | 演示用的前端配置,`start.mjs` 只在前端配置还是空的时候才换上 |
 | `start.mjs` | 一条命令:换配置、装依赖、起后端和前端 |
+| `feishu.html` | 飞书视角的演示页,由 `server.mjs` 在 `/feishu` 提供 |
 
 想让更多页面有数据:打开浏览器开发者工具看页面调了哪些 `/api/...`,照着返回结构往 `fixtures/` 里加一个键就行。欢迎 PR。

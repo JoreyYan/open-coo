@@ -21,11 +21,24 @@
 
 ---
 
+## It hands out the work every morning
+
 <p align="center">
-  <img src=".github/assets/chat.gif" alt="Asking the AI COO what can ship this month and what is blocking it" width="560">
+  <img src=".github/assets/feishu-day.gif" alt="A day of the AI COO in Feishu: morning dispatch, progress replies, a quality issue opened from a group photo, the evening follow-up" width="900">
 </p>
 
-The AI COO, "大飞 / David Zhang", lives in the team's Feishu (Lark) chats and in a sidebar of the ERP. Every morning it messages each person the work that is theirs. It chases suppliers, opens quality issues from a photo posted in a group, follows a matter for weeks until there is evidence it is closed, sits in the weekly meeting and writes the minutes.
+The AI COO, "大飞 / David Zhang", lives in the team's Feishu (Lark) chats. A normal day:
+
+| Time | What it does |
+|---|---|
+| **08:30** | DMs **each person** the work that is theirs today: open POs to chase, quality issues to close, and its own suggestions waiting for a yes. Nobody is called out in a group. |
+| **09:12** | A buyer replies *"the supplier will ship 1,500 m on 12/18, the rest on 12/22"*. It records the progress on the matter, quoting the reply, recomputes which shipment is now covered, and leaves the ERP due date alone until there is a written confirmation. |
+| **09:13** | *"采纳 T-20261209-2"* ("adopt T-…"): its suggestion becomes a real ERP task with an owner and a due date, and it reads back the receipt. |
+| **10:40** | Someone posts a photo of a failed unit in the quality group and @-mentions it. It opens a quality issue right there with the photo and the words as evidence, links it to an earlier issue on the same core batch, and DMs the owner. |
+| **10:52** | The owner says "stop using that batch". It tells the subcontractor and files the delivery receipt under the issue. |
+| **17:30** | Before the end of the day it DMs only what is overdue or due today, and asks for an update, not a new date. |
+
+The message formats come from the real templates in [`coo/remind.py`](coo/remind.py) and [`coo/agent.py`](coo/agent.py). The picture is a mock-up with made-up data; run `node demo/server.mjs` and open <http://127.0.0.1:6001/feishu> to watch it play.
 
 It does not make up numbers. **Facts come from the ERP, judgement comes from the model.** When it wants to change something in the ERP it prepares the write, a human confirms, and it reads back a receipt.
 
@@ -45,8 +58,8 @@ Open <http://localhost:3000>, sign in with any email and password, then click **
 
 | | |
 |---|---|
-| ![Daily dashboard with an AI-written morning report](.github/assets/dashboard.png) | ![The AI COO answering in the ERP sidebar](.github/assets/assistant.png) |
-| **Daily dashboard.** Yield by product, overdue orders and shipments, plus a morning report the AI writes from the same numbers. | **The AI COO in the ERP.** Same brain, same memory as in Feishu. Tool calls are shown under every answer. |
+| ![Daily dashboard with an AI-written morning report](.github/assets/dashboard.png) | ![Asking the AI COO in the ERP sidebar](.github/assets/chat.gif) |
+| **Daily dashboard.** Yield by product, overdue orders and shipments, plus a morning report the AI writes from the same numbers. | **The AI COO in the ERP.** Same brain and memory as in Feishu. Tool calls are shown under every answer. |
 | ![Matter ledger: each commitment with owner, completion conditions and evidence](.github/assets/coo-matters.png) | ![Weekly meeting host: agenda, live notes and action items](.github/assets/coo-meeting.png) |
 | **Matter ledger.** Long-running commitments with an owner, completion conditions and the evidence that closes them. | **Weekly meeting host.** Builds the agenda from open matters, listens, checks claims against the ERP, files the action items. |
 | ![Delivery plan with batches, overdue lines and shortages](.github/assets/delivery.png) | ![Burn-in test run: temperature curve against a 30-day reference band](.github/assets/loadtest.png) |

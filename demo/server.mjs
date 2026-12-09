@@ -157,6 +157,13 @@ export async function handle(req, res) {
   const path = url.pathname
   const method = req.method
 
+  // 飞书视角的演示页:大飞在团队聊天里的一天
+  if (method === 'GET' && (path === '/feishu' || path === '/feishu.html')) {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+    res.end(readFileSync(join(HERE, 'feishu.html')))
+    return
+  }
+
   if (path === '/' || path === '/api/health') {
     return sendJson(res, 200, { success: true, status: 'ok', demo: true })
   }
