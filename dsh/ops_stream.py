@@ -320,6 +320,79 @@ def scan(request):
                 'evidence': {'stations': spikes},
             })
 
+    # -------------------------------------------------------------------------
+    # Invariant 5: Supply-Chain & Quality — Arrived Pending IQC Backlog (>48h)
+    # -------------------------------------------------------------------------
+    iqc_pending = store.select('iqc_inspection', {
+        'select': 'iqc_no,status,supplier_name,material,material_code,qty,created_at',
+        'status': 'eq.待检',
+        'order': 'created_at.asc',
+        'limit': '120',
+    }) or []
+    stale_pending_iqc = []
+    for row in iqc_pending:
+        created_dt = _parse_ts(row.get('created_at'))
+        if not created_dt:
+            continue
+        age_h = (now - created_dt).total_seconds() / 3600.0
+        if age_h >= 48:
+            stale_pending_iqc.append({
+                'iqc_no': row.get('iqc_no'),
+                'material_code': row.get('material_code'),
+                'material': row.get('material'),
+                'supplier_name': row.get('supplier_name'),
+                'qty': _num(row.get('qty')),
+                'wait_hours': round(age_h, 1),
+            })
+    if len(stale_pending_iqc) >= 3 and 9 <= now_cn.hour <= 20:
+        fp = _hash_part([f"{r['iqc_no']}" for r in stale_pending_iqc[:20]])
+        impulses.append({
+            'kind': 'pending_iqc_backlog',
+            'severity': 'high',
+            'fingerprint': f"iqc-pending:{now_cn.strftime('%Y-%m-%d')}:{fp}",
+            'title': f'到货 IQC 待检积压告警：{len(stale_pending_iqc)} 批物料到货超 48 小时仍未出检验结果',
+            'summary': f'检测到 {len(stale_pending_iqc)} 笔到货检验单处于「待检」已超 48 小时，易拖慢投产备料与供应商结算闭环。',
+            'evidence': {'items': stale_pending_iqc[:15]},
+        })
+
+    # -------------------------------------------------------------------------
+    # Invariant 6: Procurement — Overdue Unarrived Purchase Orders (>48h past due)
+    # -------------------------------------------------------------------------
+    open_pos = store.select('erp_po', {
+        'select': 'order_no,supplier_name,cancelled,purpose,service_project,arrival_status,due_ms,delivery_progress,created_by,requester',
+        'cancelled': 'is.false',
+        'arrival_status': 'eq.未到货',
+        'order': 'created_at.desc',
+        'limit': '150',
+    }) or []
+    now_ms = int(now.timestamp() * 1000)
+    overdue_pos = []
+    for po in open_pos:
+        due_ms = _num(po.get('due_ms'))
+        if due_ms <= 0:
+            continue
+        overdue_h = (now_ms - due_ms) / 3600000.0
+        if overdue_h >= 48:
+            overdue_pos.append({
+                'order_no': po.get('order_no'),
+                'supplier_name': po.get('supplier_name'),
+                'service_project': po.get('service_project'),
+                'purpose': po.get('purpose'),
+                'buyer': po.get('created_by') or po.get('requester') or '',
+                'overdue_days': round(overdue_h / 24.0, 1),
+                'delivery_progress': str(po.get('delivery_progress') or '')[:120],
+            })
+    if len(overdue_pos) >= 2 and 9 <= now_cn.hour <= 20:
+        fp = _hash_part([f"{r['order_no']}" for r in overdue_pos[:20]])
+        impulses.append({
+            'kind': 'overdue_po_delivery',
+            'severity': 'high',
+            'fingerprint': f"po-overdue:{now_cn.strftime('%Y-%m-%d')}:{fp}",
+            'title': f'采购交期逾期告警：{len(overdue_pos)} 张自建采购单已超约定交期 48 小时仍未到货',
+            'summary': f'检测到 {len(overdue_pos)} 张未取消的采购单超过约定交货日期 2 天以上仍显示「未到货」，需采购核实供应商实发状态并更新交期。',
+            'evidence': {'orders': overdue_pos[:15]},
+        })
+
     return {
         'ok': True,
         'configured': True,

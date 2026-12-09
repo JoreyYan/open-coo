@@ -23,6 +23,10 @@
 </p>
 
 <p align="center">
+  📖 <b><a href="docs/ai-coo-3-months.md">The story: three months of an AI COO, and how it got better</a></b> (in Chinese)
+</p>
+
+<p align="center">
   English · <a href="README.zh-CN.md">中文</a>
 </p>
 
@@ -70,7 +74,7 @@ A stream scanner (`dsh/ops_stream.py`) watches test stations, burn-in, partial d
 
 If the alert shows the ERP itself has a blind spot, **it writes the fix**: it edits the code in an isolated sandbox, passes the safety gates, opens a pull request, and posts it in the company group. Five quiet minutes later it merges, waits for the deploy, health-checks it, and rolls back on its own if the check fails. Any colleague can reply to the notice with "pause", "cancel" or a change request to stop it.
 
-This is not hypothetical. Between 5 and 9 December 2026 it merged five changes to its own ERP, all new checks for the quality patrol. In one of them (the right-hand panel above shows its real diff) it noticed that most of a day's test failures had negative or open-circuit readings, flagged them as a probable test-fixture problem instead of bad product, and shipped the rule. The quality engineer went to the line and confirmed: the test fixture was faulty.
+This is not hypothetical. Between 5 and 9 December 2026 it merged eight changes on its own: seven to the ERP, most of them new checks for the quality patrol, and one to its own production-line watcher, which failed its health check and was rolled back automatically seven minutes later. In one of them (the right-hand panel above shows its real diff) it noticed that most of a day's test failures had negative or open-circuit readings, flagged them as a probable test-fixture problem instead of bad product, and shipped the rule. The quality engineer went to the line and confirmed: the test fixture was faulty.
 
 The fence it works inside, in `dsh/erp_evolver.py`:
 

@@ -160,9 +160,10 @@ def _row(rec: dict) -> dict:
         'overall': rec['overall'],
         'items': rec['items'],
     }
-    for k in _ID_FIELDS:            # 空串(含全空格)转 null,其余原样
+    for k in _ID_FIELDS:            # 空串/全空格/纯0占位(如"00")转 null,其余原样
         v = rec.get(k)
-        row[k] = v if (isinstance(v, str) and v.strip()) else None
+        s = v.strip() if isinstance(v, str) else ''
+        row[k] = v if s and not re.fullmatch(r'0+', s) else None
     for k in _STATION_FIELDS:       # 去首尾空格,空串转 null
         row[k] = (rec.get(k) or '').strip() or None
     return row

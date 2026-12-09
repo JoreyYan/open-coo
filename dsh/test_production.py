@@ -88,7 +88,7 @@ class ModelConfigurationTests(unittest.TestCase):
         with patch.dict('os.environ', {}, clear=True):
             config = configuration(Path(tempfile.gettempdir()), 8080)
         self.assertEqual((config['cooReview'], config['cooMeetings'], config['cooDigestTo']), (False, False, '赵明远'))
-        self.assertEqual(config['cooReviewHours'], [9, 12, 15, 18])
+        self.assertEqual(config['cooReviewHours'], list(range(8, 22)))
         on = {'SOAI_COO_REVIEW': 'on', 'SOAI_COO_MEETINGS': 'on', 'SOAI_COO_REVIEW_HOURS': '8,12-13,23',
               'SOAI_COO_DIGEST_TO': '品质同事'}
         with patch.dict('os.environ', on, clear=True):

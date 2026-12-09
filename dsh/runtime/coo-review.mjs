@@ -77,6 +77,66 @@ export function digestRecipient(people,configured) {
   return named.length===1?named[0]:active.find(p=>p.roles.includes('admin'))??null
 }
 
+function normalizeTaskStem(title) {
+  return String(title??'')
+    .toLowerCase()
+    .replace(/\d{2,4}[-/年.]\d{1,2}(?:[-/月.]\d{1,2}日?)?/g,'')
+    .replace(/\d{1,2}月\d{1,2}日/g,'')
+    .replace(/[\s\p{P}\p{S}]+/gu,'')
+}
+
+function bigrams(s) {
+  const set=new Set()
+  for (let i=0;i<s.length-1;i++) set.add(s.slice(i,i+2))
+  return set
+}
+
+/** Detect potential duplicate open tasks under the same owner so COO merges them instead of triple-nudging. */
+export function findDuplicateTaskClusters(tasks) {
+  const byOwner=new Map()
+  for (const t of tasks) {
+    const key=t.owner_id||t.owner||''
+    if (!key) continue
+    const stem=normalizeTaskStem(t.title)
+    if (stem.length<6) continue
+    if (!byOwner.has(key)) byOwner.set(key,[])
+    byOwner.get(key).push({task:t,stem,grams:bigrams(stem)})
+  }
+  const clusters=[]
+  for (const [ownerKey,entries] of byOwner) {
+    if (entries.length<2) continue
+    const visited=new Set()
+    for (let i=0;i<entries.length;i++) {
+      if (visited.has(i)) continue
+      const group=[entries[i]]
+      for (let j=i+1;j<entries.length;j++) {
+        if (visited.has(j)) continue
+        const a=entries[i],b=entries[j]
+        if (a.task.product_code && b.task.product_code && a.task.product_code!==b.task.product_code) continue
+        const contains=a.stem.includes(b.stem) || b.stem.includes(a.stem)
+        let inter=0
+        for (const g of a.grams) if (b.grams.has(g)) inter++
+        const dice=(a.grams.size+b.grams.size)>0?(2*inter)/(a.grams.size+b.grams.size):0
+        if (contains || dice>=0.68) {
+          visited.add(j)
+          group.push(b)
+        }
+      }
+      if (group.length>=2) {
+        visited.add(i)
+        const sorted=[...group.map(g=>g.task)].sort((x,y)=>y.task_no.localeCompare(x.task_no))
+        clusters.push({
+          owner:sorted[0].owner??ownerKey,
+          owner_id:sorted[0].owner_id??null,
+          keep_candidate:sorted[0].task_no,
+          tasks:sorted.map(t=>({task_no:t.task_no,title:t.title,due_date:t.due_date,has_progress:Boolean(t.reported_progress)})),
+        })
+      }
+    }
+  }
+  return clusters
+}
+
 export class CooReview {
   constructor(store,taskWork,{maxRounds=null,mailLedger=null,matterWork=false,closureReviewBatch=3}={}) {
     this.store=store;this.db=store.db;this.taskWork=taskWork;this.maxRounds=maxRounds;this.mailLedger=mailLedger;this.matterWork=matterWork
@@ -308,10 +368,34 @@ export class CooReview {
           .map(g=>({...g,updated_at:chinaStamp(g.updated_at)}))
       }
     } catch {}
+    let recentFailedJobs=[],recentGateFriction=[]
+    try {
+      recentFailedJobs=this.db.prepare(`SELECT id,user_id,source,event_id,run_at,substr(error,1,240) AS error,substr(prompt,1,200) AS prompt_preview
+        FROM jobs WHERE state='failed' AND run_at>=? ORDER BY run_at DESC LIMIT 8`).all(now-DAY)
+        .map(j=>({at:chinaStamp(j.run_at),source:j.source,user:j.user_id.startsWith('system:')?j.user_id:name(j.user_id),
+          event_id:clip(j.event_id,80),error:j.error,prompt_preview:j.prompt_preview}))
+      recentGateFriction=this.db.prepare(`SELECT task_no,attempt,missing,created_at
+        FROM gate_events WHERE created_at>=? AND COALESCE(resolved,0)=0 ORDER BY created_at DESC LIMIT 8`).all(now-DAY)
+        .map(g=>({at:chinaStamp(g.created_at),task_no:g.task_no,attempt:g.attempt,missing:clip(g.missing,200)}))
+    } catch {}
+    const selfDiagnostics=(recentFailedJobs.length || recentGateFriction.length)
+      ? {
+          ...(recentFailedJobs.length?{recent_failed_jobs:recentFailedJobs}:{}),
+          ...(recentGateFriction.length?{recent_gate_friction:recentGateFriction}:{}),
+        }
+      : null
+    const stalledRoundLimit=tasks.filter(t=>t.flags.includes('round_limit') && !t.deferred).map(t=>({
+      task_no:t.task_no,title:t.title,owner:t.owner,owner_id:t.owner_id,scope_kind:t.scope_kind,
+      product_code:t.product_code,rounds:t.rounds,reported_progress:t.reported_progress,
+    }))
+    const duplicateClusters=findDuplicateTaskClusters(tasks)
     return {now:chinaStamp(now),kind,since:since===null?null:chinaStamp(since),tasks,proposed_tasks:proposed.slice(0,30),
       ...(this.mailLedger?{mail_work:this.mailLedger.overview(now)}:{}),
       ...(this.matterWork?{closure_review:this.closureReview(now),write_receipts:{pending:receiptDiagnostics(this.store,now)}}:{}),
+      ...(stalledRoundLimit.length?{stalled_round_limit:stalledRoundLimit}:{}),
+      ...(duplicateClusters.length?{duplicate_task_clusters:duplicateClusters}:{}),
       ...(openGaps.length?{open_capability_gaps:openGaps}:{}),
+      ...(selfDiagnostics?{self_diagnostics:selfDiagnostics}:{}),
       proposed_total:proposed.length,items,meetings,recent_decisions:decisions,guidance,changes,
       undelivered:this.db.prepare(`SELECT count(*) n FROM deliveries WHERE state='pending' AND error IS NOT NULL AND source='feishu'`).get().n,
       evidence_rowid:evidence.at(-1)?.rowid??evidenceAfter}

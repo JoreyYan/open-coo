@@ -96,7 +96,7 @@ When an alert shows that the ERP has a blind spot, the assistant can write the f
 
 The gates are code, not instructions: editable paths are whitelisted; authentication, roles, identity, deployment configs, its own upgrade and release code, and the code-execution runtime cannot be touched; destructive SQL and accounting-system write calls are rejected; secret files are skipped; Python and JavaScript must compile. And it only runs when the company has switched autonomy on.
 
-Between 5 and 9 December 2026 it merged five such changes, all new quality-patrol checks. One of them taught the patrol to tell measurement glitches from bad product after a day of test failures with negative and open-circuit readings. On the line, the cause turned out to be a faulty test fixture.
+Between 5 and 9 December 2026 it merged eight such changes: seven to the ERP, most of them new quality-patrol checks, and one to its own production-line watcher, which failed its health check and was rolled back automatically seven minutes later. One of them taught the patrol to tell measurement glitches from bad product after a day of test failures with negative and open-circuit readings. On the line, the cause turned out to be a faulty test fixture.
 
 The fence matters more than the cleverness. Small, reversible, visible changes are what make it acceptable for an AI to touch production at all.
 

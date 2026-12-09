@@ -5,7 +5,8 @@ import { REVIEW_USER } from './store.mjs'
 export const WATCHER_NAME = /^w_[a-z][a-z0-9_]{2,39}$/
 export const WATCHER_TABLES = new Set([
   'pdtest_runs', 'loadtest_runs', 'test_records', 'iqc_inspection',
-  'supplier_asn', 'quality_issue', 'erp_po', 'ww_order', 'any',
+  'supplier_asn', 'quality_issue', 'erp_po', 'erp_po_item', 'ww_order',
+  'erp_record', 'harness_task', 'any',
 ])
 
 const WATCHER_REFUSED = [
@@ -201,17 +202,16 @@ export class OpsStream {
 
 export function opsImpulsePrompt(input, mainChatId) {
   return [
-    '【COO 实时神经反射事件 · 产线与供应链异动】',
-    '实时数据流刚刚捕获到以下尚未处理的运营异常 / 数据断流 / 守恒破口（均来自线上实时库表核实）：',
+    '【COO 实时神经反射事件 · 全公司产线、质量与供应链异动】',
+    '实时数据流刚刚捕获到以下尚未处理的运营异常 / 采购逾期 / IQC积压 / 数据断流（均来自线上实时库表核实）：',
     JSON.stringify(input.impulses, null, 2),
     '',
-    '请以公司 COO（张大飞）身份立即执行以下动作（不要等人类点名，不要纸上谈兵）：',
-    '1. **二次核实与定量**：必要时用 `run_python` / `supabase_query` / `erp_get` 核对关联订单、涉及批次或责任人；',
-    `2. **主动在主群或向责任人发预警**：使用 \`communicate_feishu\`（飞书主群 chat_id="${mainChatId}"，或私聊对应品质/生产/仓库负责人）直接摆出实测异常序列号、峰值数据、断流时长及风险定性；`,
-    '3. **先读源码定位根因，自己动手改代码，跟工程师沟通必须说人话**：',
-    '   - 发现字段缺失、工位断流或工序黑盒时，先用 `inspect_erp_code` 核对 `backend/` 接口与 `tools/` 工位客户端（如 `tools/pd-workstation/`）源码，搞清到底是工位本地配置未填、采集端未上传，还是后端接口未从配方自动兜底；严禁没看代码就给研发同事甩裸库表字段黑话！',
-    '   - 凡可通过改进 ERP 后端/前端或你自身工具解决的（如后端自动回填配方料号、补齐巡航检查、新增登记接口），直接调用 `propose_erp_upgrade` 或 `propose_dafei_upgrade` 提 PR 发主群公示自动上线；确需现场工位配合的，用人话写清业务影响、具体代码文件位置与明确动作；',
-    '   - 如需新增细粒度实时监控，调用 `register_live_watcher` 挂载常驻探针。',
+    '请以公司 COO（张大飞）身份立即执行以下动作（以推动业务解决为核心，不要只盯着测试脚本反复改代码）：',
+    '1. **二次核实与业务落责（首要动作）**：必要时用 `run_python` / `supabase_query` / `erp_get` / `list_tasks` 核对关联客户订单、采购员/品质/仓库责任人及是否已有在办任务；',
+    `2. **精准发声督办**：确属重大产线/断流风险发飞书主群（\`communicate_feishu\` chat_id="${mainChatId}"），个体采购逾期或 IQC 清检直接私聊对应责任人摆出单号、滞留天数与明确完成时限（必要时 \`add_task\` 立项跟进）；`,
+    '3. **克制、精准地进化代码（严禁为常规业务告警凑数刷测试 PR）**：',
+    '   - 只有当本次事件确实暴露了**系统代码本身的 bug、接口漏兜底或此前完全缺失的巡航规则**时，才考虑提代码升级；若现有探针与统计已经准确报出了业务问题，安心抓业务闭环即可，不要反复微调同一个测试脚本！',
+    '   - 确需改代码或找工程师前，先调 `list_erp_upgrades` 查重并调 `inspect_erp_code` 核实 `dsh/`、`coo/`、`backend/`、`tools/` 源码，用通俗人话沟通或提交 `propose_dafei_upgrade` / `propose_erp_upgrade`。',
     '注意：同一异常说清硬核事实、影响面和下一步动作即可，简洁有力，不刷屏。',
   ].join('\n')
 }

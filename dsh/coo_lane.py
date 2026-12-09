@@ -7,7 +7,11 @@ READ_TOOLS = {'get_daily_facts', 'list_tasks', 'get_task_options', 'get_quality_
               'get_planning_summary', 'get_inventory', 'get_kingdee_material', 'get_kingdee_purchase_orders', 'get_kingdee_stock_movements',
               'web_search', 'fetch_webpage',
               'get_technical_documents', 'get_product_dossier', 'search_messages',
-              'erp_catalog', 'erp_get', 'supabase_tables', 'supabase_query', 'feishu_tables', 'feishu_records'}
+              'read_group_attachment', 'list_group_files', 'list_group_tables', 'read_feishu_doc',
+              'get_test_stations', 'get_test_summary', 'get_test_records', 'compare_test_stations', 'get_test_journey',
+              'list_loadtest_runs', 'get_loadtest_run', 'get_loadtest_samples',
+              'get_customer_shipments', 'get_customer_shipment', 'get_sales_invoices',
+              'erp_catalog', 'erp_get', 'supabase_tables', 'supabase_query', 'feishu_tables', 'feishu_records', 'feishu_docs'}
 # Inquiry rows need a sender address. No colleague owns this one, so answers notify nobody by mail;
 # the runtime resumes the ERP task instead.
 SENDER_EMAIL = 'soai-coo@system.invalid'
@@ -23,12 +27,18 @@ def read(request):
     if definition is None:
         raise ValueError('Unknown business tool: ' + name)
     Draft202012Validator(definition['input_schema']).validate(request['arguments'])
+    from group_risk_triage import allowed_chats
+    requested_chat = (request.get('chat_id') or '').strip()
+    watched = allowed_chats()
+    scoped_chat = requested_chat if requested_chat and requested_chat in watched else (
+        getattr(coo_agent.feishu, 'MAIN_CHAT_ID', None) or None
+    )
     actor = identity.system_actor('dsh-coo-review')
     previous = identity.current()
     identity.set_current(actor)
     try:
         return coo_agent.run_tool(name, request['arguments'],
-                                  {'actor': actor, 'surface': 'system', 'allow_send': False, 'chat_id': None})
+                                  {'actor': actor, 'surface': 'system', 'allow_send': False, 'chat_id': scoped_chat})
     finally:
         identity.set_current(previous)
 

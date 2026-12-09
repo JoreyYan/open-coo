@@ -1079,19 +1079,30 @@ class Transport:
                 )
 
     def poll_waiting_groups(self):
-        """Recover unmentioned colleague replies if event delivery omitted a group message."""
+        """Recover unmentioned colleague replies and continuously sense watched internal groups."""
         interval=int(os.getenv('COO_WAITING_GROUP_POLL_SECONDS','30'))
         if interval<1:raise ValueError('COO_WAITING_GROUP_POLL_SECONDS must be positive')
         if time.time()-self.last_group_poll<interval:return
         self.last_group_poll=time.time()
-        for group in self.call('GET','/waiting-groups').get('groups',[]):
+        groups=list(self.call('GET','/waiting-groups').get('groups',[]))
+        seen={g['chat_id'] for g in groups if g.get('chat_id')}
+        ambient_on=autonomy_enabled() and os.getenv('SOAI_AMBIENT_GROUP_POLL','on').strip().lower() not in ('off','false','0')
+        if ambient_on:
+            from group_risk_triage import allowed_chats
+            now_ms=int(time.time()*1000)
+            for chat_id in sorted(allowed_chats()):
+                if chat_id and chat_id not in seen:
+                    groups.append({'chat_id':chat_id,'since_ms':now_ms,'ambient_only':True})
+                    seen.add(chat_id)
+        for group in groups:
             chat=group['chat_id']
             with self.lock:
                 cursor=self.db.execute('SELECT * FROM group_poll_cursor WHERE chat_id=?',(chat,)).fetchone()
             start_ms=cursor['at_ms'] if cursor else group['since_ms']
             end_ms=cursor['end_ms'] if cursor and cursor['page_token'] else int(time.time()*1000)
+            overlap_sec=60 if (not cursor and group.get('ambient_only')) else 300
             params={'container_id_type':'chat','container_id':chat,'page_size':50,'sort_type':'ByCreateTimeAsc',
-                'start_time':max(1,int(start_ms/1000)-300),'end_time':int(end_ms/1000)}
+                'start_time':max(1,int(start_ms/1000)-overlap_sec),'end_time':int(end_ms/1000)}
             if cursor and cursor['page_token']:params['page_token']=cursor['page_token']
             response=requests.get(feishu._FS+'/im/v1/messages',headers=feishu._h(),params=params,timeout=30)
             response.raise_for_status();value=response.json()
@@ -1248,7 +1259,7 @@ def configuration(state, public_port):
         'cooReviewReasoningEffort': (os.getenv('SOAI_COO_REVIEW_REASONING_EFFORT', '').strip() or 'low'),
         'cooReviewTurnTimeoutMs': int(os.getenv('SOAI_COO_REVIEW_TURN_TIMEOUT_MS', '900000')),
         'cooMeetings': _switch('SOAI_COO_MEETINGS', 'off'),
-        'cooReviewHours': _review_hours(os.getenv('SOAI_COO_REVIEW_HOURS', '9,12,15,18')),
+        'cooReviewHours': _review_hours(os.getenv('SOAI_COO_REVIEW_HOURS', '8-21')),
         'cooDigestTo': os.getenv('SOAI_COO_DIGEST_TO', '').strip() or dsh_config.default('SOAI_COO_DIGEST_TO'),
         'businessMail': bool(os.getenv('COO_SOAI_MAILBOX_JSON', '').strip()),
         'businessMailPollMs': int(os.getenv('COO_SOAI_MAIL_POLL_MS', '60000')),

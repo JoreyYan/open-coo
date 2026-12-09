@@ -49,6 +49,7 @@ import { describeToolActivity, LiveProgressTracker } from './live-progress.mjs'
 import { OpsStream, opsImpulsePrompt } from './ops-stream.mjs'
 import { groupRiskTriagePrompt, parseGroupRiskDecision, enqueueGroupRiskJob, groupRiskRunPrompt } from './group-risk.mjs'
 import { enqueueErpReviseJob, erpReviseRunPrompt, enqueueSelfEvolveJob, selfEvolveRunPrompt } from './erp-evolver.mjs'
+import { extractTurnTelemetry, selfReflectionTriagePrompt, parseSelfReflectionDecision, canRunUserReflection, markUserReflection, recordAndEnqueueReflection } from './self-reflection.mjs'
 
 export const name='soai-work'
 export const inject=['agents','sessions','tools','sessionPersistence','llm']
@@ -400,8 +401,11 @@ export async function apply(ctx,config) {
     'get_planning_summary','get_inventory','get_kingdee_material','get_kingdee_purchase_orders','get_kingdee_stock_movements',
     'web_search','fetch_webpage',
     'get_technical_documents','get_product_dossier','search_messages',
-    'get_test_stations','get_test_summary','get_test_records','compare_test_stations','get_test_journey','list_loadtest_runs',
-    'erp_catalog','erp_get','supabase_tables','supabase_query','feishu_tables','feishu_records'])
+    'read_group_attachment','list_group_files','list_group_tables','read_feishu_doc',
+    'get_test_stations','get_test_summary','get_test_records','compare_test_stations','get_test_journey',
+    'list_loadtest_runs','get_loadtest_run','get_loadtest_samples',
+    'get_customer_shipments','get_customer_shipment','get_sales_invoices',
+    'erp_catalog','erp_get','supabase_tables','supabase_query','feishu_tables','feishu_records','feishu_docs'])
   const legacyTools=['remember','ask_colleague','answer_inquiry','schedule_task']
   for (const tool of catalog.filter(t=>t.name!=='send_group_message')) register({name:tool.name,description:tool.description,parameters:tool.inputSchema},
     async (args,exec,job,user)=>{
@@ -434,9 +438,12 @@ export async function apply(ctx,config) {
       if (config.sandbox && legacyTools.includes(tool.name)) {
         throw new Error('This legacy data provider is not connected in the sandbox; use the long-lived item tools for assigned work and follow-up')
       }
-      if (isReviewUser(job.user_id) && !(config.davidAutonomy && (isBusinessMail || tool.name==='update_task_assignment')) && !davidErp && !davidMaterialRead && !matterTool) {
+      const reviewTaskTool=config.davidAutonomy && ['update_task_assignment','add_task','set_task'].includes(tool.name)
+      if (isReviewUser(job.user_id) && !(config.davidAutonomy && isBusinessMail) && !reviewTaskTool && !davidErp && !davidMaterialRead && !matterTool) {
         if (!reviewReadTools.has(tool.name)) throw new Error('统筹盘点只用只读工具；推进请用 coo_dispatch、coo_notify 或 coo_escalate')
-        return businessCall(config,{operation:'coo_read',name:tool.name,arguments:args},exec.signal)
+        const jobPayload=(()=>{try{return JSON.parse(job.prompt??'{}')}catch{return {}}})()
+        const reviewChatId=(typeof jobPayload?.chat_id==='string' && jobPayload.chat_id) || config.mainChatId || undefined
+        return businessCall(config,{operation:'coo_read',name:tool.name,arguments:args,...(reviewChatId?{chat_id:reviewChatId}:{})},exec.signal)
       }
       // Actor and delivery scope come only from the verified job, never tool JSON.
       if (['ensure_quality_issue','attach_quality_image','revise_quality_issue'].includes(tool.name) && !user.roles.some(r=>['admin','quality'].includes(r))) {
@@ -474,7 +481,7 @@ export async function apply(ctx,config) {
       }
       if (!readTools.has(tool.name)) store.beginEffect(operation_id,{name:tool.name,args,user_id:user.id,job_id:job.id,at:Date.now()})
       let value
-      const reviewAssign=isReviewUser(job.user_id) && config.davidAutonomy && tool.name==='update_task_assignment'
+      const reviewAssign=isReviewUser(job.user_id) && reviewTaskTool
       const erpActor=davidErp || davidMaterialRead || reviewAssign?{...user,email:config.erpWriteDavidEmail??'david.zhang@example.com',
         name:'David Zhang / COO',roles:(davidErp || reviewAssign)?['admin']:[]}:user
       const erpContext=erpTool?{
@@ -727,7 +734,7 @@ export async function apply(ctx,config) {
           lastTaskSync=0
         } else {
           await refreshTasks(exec.signal)
-          const sourceOnly=meetingEvidence || (serviceMail && tool.name==='link_matter_source')
+          const sourceOnly=meetingEvidence || (serviceMail && tool.name==='link_matter_source') || isReviewUser(job.user_id)
           if (!sourceOnly && taskNo && taskWork.get(taskNo)?.snapshot.status==='open') taskWork.bind(taskNo,user,job)
         }
       }
@@ -852,7 +859,8 @@ export async function apply(ctx,config) {
     ...(config.subagents?[SUBAGENT_TOOL_NAME]:[]),
     ...(config.matterWork?MATTER_TOOLS:[]),
     ...(config.davidAutonomy?['list_mail_work','record_mail_work','communicate_feishu','list_available_groups',
-      'update_task_assignment','book_calendar_event','list_calendar_events','cancel_calendar_event',...BUSINESS_MAIL_TOOLS,
+      'update_task_assignment','add_task','set_task','soai_item_upsert','soai_item_get','soai_item_update',
+      'book_calendar_event','list_calendar_events','cancel_calendar_event',...BUSINESS_MAIL_TOOLS,
       ...(config.erpEvolver!==false?['inspect_erp_code','propose_erp_upgrade','propose_dafei_upgrade','list_erp_upgrades',
         'infra_mcp_status','github_mcp','railway_mcp','supabase_mcp','vercel_mcp','call_cloud_mcp_tool']:[]),
       ...(config.erpWrite?ERP_WRITE_TOOLS:[])]:[])].filter(name=>registered.has(name)))
@@ -1865,6 +1873,28 @@ export async function apply(ctx,config) {
           store.scheduleItem(item)
         }
       }
+      if (completed && !proactiveJob && config.davidAutonomy && config.erpEvolver!==false && !config.sandbox && user?.active) {
+        const telemetry=extractTurnTelemetry({
+          events:sessionEvents(agent.session),messageId:message.id,userPrompt:job.prompt,assistantOutput:output,
+        })
+        if (telemetry.shouldInspect && canRunUserReflection(store,user.id)) {
+          markUserReflection(store,user.id)
+          const reflectKey=createHash('sha256').update(JSON.stringify(['self-reflect',job.id,message.id])).digest('hex')
+          setImmediate(()=>void (async()=>{
+            try {
+              const raw=await textCompletion(reflectKey,selfReflectionTriagePrompt(telemetry,{
+                colleague_name:user.name??user.id,entrance:origin.chat_type??job.source,
+              }),384)
+              const decision=parseSelfReflectionDecision(raw)
+              if (!decision.should_evolve) return
+              const enq=recordAndEnqueueReflection({
+                store,savedTools,job,user,telemetry,decision,chatType:origin.chat_type??null,
+              })
+              if (enq.queued) setImmediate(()=>void reviewTick())
+            } catch { /* Reflection is strictly best-effort and never disrupts user traffic. */ }
+          })())
+        }
+      }
     } catch(error) {
       if (modelQuota.pause(job,owner,error)) return
       if (coaching) {
@@ -1881,6 +1911,31 @@ export async function apply(ctx,config) {
         await liveProgress.settle(errOrigin.message_id,'⚠️ **本次处理遇到异常未跑完**（执行记录已保留，请重试或稍后再试）。').catch(()=>{})
       }
       store.fail(job,owner,error.message,Date.now()+config.retryMs,isTerminal,{notify:!silentBgFail && !(job.source==='feishu' && errOrigin.message_id && errOrigin.track!=='fast')})
+      if (isTerminal && !revoked && !silentBgFail && config.davidAutonomy && config.erpEvolver!==false && !config.sandbox) {
+        try {
+          const errUser=identity(config,job.user_id)
+          const telemetry=extractTurnTelemetry({
+            events:agent?sessionEvents(agent.session):[],userPrompt:job.prompt,assistantOutput:'',terminalError:error.message,
+          })
+          if (telemetry.shouldInspect && errUser?.active && canRunUserReflection(store,errUser.id)) {
+            markUserReflection(store,errUser.id)
+            const reflectKey=createHash('sha256').update(JSON.stringify(['self-reflect-err',job.id,error.message])).digest('hex')
+            setImmediate(()=>void (async()=>{
+              try {
+                const raw=await textCompletion(reflectKey,selfReflectionTriagePrompt(telemetry,{
+                  colleague_name:errUser.name??errUser.id,entrance:errOrigin.chat_type??job.source,
+                }),384)
+                const decision=parseSelfReflectionDecision(raw)
+                if (!decision.should_evolve) return
+                const enq=recordAndEnqueueReflection({
+                  store,savedTools,job,user:errUser,telemetry,decision,chatType:errOrigin.chat_type??null,
+                })
+                if (enq.queued) setImmediate(()=>void reviewTick())
+              } catch {}
+            })())
+          }
+        } catch {}
+      }
     } finally {
       liveProgress.stopSync(job.id)
       clearInterval(heartbeat);clearTimeout(timer);active.delete(job.session_id);gateSteps.delete(job.id)
@@ -2143,10 +2198,10 @@ export async function apply(ctx,config) {
     const prompt=groupRiskTriagePrompt(input)
     const key=createHash('sha256').update(JSON.stringify(['group-risk-triage',input.chat_id,input.message_id,input.text])).digest('hex')
     const decision=parseGroupRiskDecision(await textCompletion(key,prompt,256))
-    if (!decision.intervene) return {intervene:false,topic:''}
-    const job=enqueueGroupRiskJob(store,input,decision.topic)
+    if (!decision.intervene) return {intervene:false,kind:'',topic:''}
+    const job=enqueueGroupRiskJob(store,input,decision.topic,Date.now(),decision.kind)
     setImmediate(()=>void reviewTick())
-    return {intervene:true,topic:decision.topic,job_id:job.id}
+    return {intervene:true,kind:decision.kind,topic:decision.topic,job_id:job.id}
   }
 
   function erpUpgradeRevise(input) {
@@ -2297,7 +2352,7 @@ export async function apply(ctx,config) {
         if (erp && !config.erpWrite) continue
         const david=erp && erpDavidJob(config,job,job && isBusinessMailJob(job),job && isReviewUser(job.user_id))
         let user
-        try {user=matter?null:david?{id:request.user_id,email:config.erpWriteDavidEmail??'david.zhang@example.com',
+        try {user=matter?null:(david || isReviewUser(request.user_id))?{id:request.user_id,email:config.erpWriteDavidEmail??'david.zhang@example.com',
           name:'David Zhang / COO',roles:['admin']}:job && isBusinessMailJob(job)?businessMailUser(job):identity(config,request.user_id)} catch {continue}
         const verifier=verifiers[request.name],read=verifier.read(request.args,pending.id)
         try {

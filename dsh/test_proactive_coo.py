@@ -49,10 +49,25 @@ class TestOpsStreamInvariants(unittest.TestCase):
                     return [{'timestamp': t_tr_now, 'company': '恒通', 'station': '成品测试'}]
                 return []
             if table == 'iqc_inspection':
+                if params.get('status') == 'eq.待检':
+                    t_pending_old = (now - timedelta(hours=60)).isoformat()
+                    return [
+                        {'iqc_no': f'IQC-P0{i}', 'status': '待检', 'supplier_name': '北磁', 'material': '骨架',
+                         'material_code': '11020001', 'qty': 200, 'created_at': t_pending_old}
+                        for i in range(3)
+                    ]
                 return [
                     {'iqc_no': f'IQC-0{i}', 'status': '已完成', 'supplier_name': '北磁', 'material': '磁芯',
                      'material_code': '11010001', 'qty': 100, 'accepted_qty': 100, 'inbounded_qty': 0, 'created_at': t_iqc_old}
                     for i in range(4)
+                ]
+            if table == 'erp_po':
+                due_old_ms = int((now - timedelta(hours=72)).timestamp() * 1000)
+                return [
+                    {'order_no': f'ZZ-PO-2026-0{i}', 'supplier_name': '华材', 'cancelled': False,
+                     'purpose': '批量', 'service_project': 'ZZ-H2500011', 'arrival_status': '未到货',
+                     'due_ms': due_old_ms, 'delivery_progress': '', 'created_by': '采购员', 'requester': ''}
+                    for i in range(2)
                 ]
             return []
 
@@ -109,14 +124,96 @@ class TestGroupRiskTriage(unittest.TestCase):
                 self.assertTrue(group_risk_triage.inspect_unmentioned(transport, 'ev_2', main_ev, user))
                 transport.call.assert_called_once()
 
-                # Cooldown blocks immediate back-to-back chatter
+                # Cooldown blocks immediate back-to-back chatter of the SAME signal kind
                 main_ev_2 = {
                     'sender': {'sender_type': 'user', 'sender_id': {'open_id': 'ou_zxq'}},
                     'message': {'chat_id': 'oc_main_internal', 'chat_type': 'group', 'message_id': 'om_3',
                                 'message_type': 'text', 'content': '{"text":"还有两颗也有不良"}'},
                 }
                 self.assertFalse(group_risk_triage.inspect_unmentioned(transport, 'ev_3', main_ev_2, user))
+
+                # Different signal kinds (data_rescue & directive_capture) are NOT blocked by operational_risk cooldown!
+                img_ev = {
+                    'sender': {'sender_type': 'user', 'sender_id': {'open_id': 'ou_zxq'}},
+                    'message': {'chat_id': 'oc_main_internal', 'chat_type': 'group', 'message_id': 'om_img_1',
+                                'message_type': 'image', 'create_time': '1700000001000',
+                                'content': '{"image_key":"img_v3_demo"}'},
+                }
+                db.execute('INSERT INTO inbox(id, event) VALUES(?, ?)', ('ev_img_1', __import__('json').dumps(img_ev)))
+                db.commit()
+
+                transport.call.return_value = {'intervene': True, 'kind': 'data_rescue', 'topic': '核对只有编码无名称单据', 'job_id': 'job-rescue'}
+                rescue_ev = {
+                    'sender': {'sender_type': 'user', 'sender_id': {'open_id': 'ou_zxq'}},
+                    'message': {'chat_id': 'oc_main_internal', 'chat_type': 'group', 'message_id': 'om_rescue_1',
+                                'message_type': 'text', 'create_time': '1700000005000',
+                                'content': '{"text":"这个就不知道是什么只有编码没有名称"}'},
+                }
+                self.assertEqual(group_risk_triage.classify_group_signal('这个就不知道是什么只有编码没有名称'), 'data_rescue')
+                self.assertTrue(group_risk_triage.inspect_unmentioned(transport, 'ev_rescue_1', rescue_ev, user))
+                rescue_payload = transport.call.call_args[0][4]
+                self.assertEqual(rescue_payload['signal_hint'], 'data_rescue')
+                self.assertTrue(any(r.get('message_id') == 'om_img_1' and r.get('files') for r in rescue_payload['recent']))
+
+                transport.call.return_value = {'intervene': True, 'kind': 'directive_capture', 'topic': '开通平台权限填表', 'job_id': 'job-dir'}
+                directive_ev = {
+                    'sender': {'sender_type': 'user', 'sender_id': {'open_id': 'ou_zxq'}},
+                    'message': {
+                        'chat_id': 'oc_main_internal', 'chat_type': 'group', 'message_id': 'om_dir_1',
+                        'message_type': 'text', 'create_time': '1700000008000',
+                        'mentions': [{'key': '@_user_1', 'name': '同事甲', 'id': {'open_id': 'ou_a'}}],
+                        'content': '{"text":"@_user_1 现在填一下这个表，给你们增加供应商平台的权限"}',
+                    },
+                }
+                self.assertEqual(
+                    group_risk_triage.classify_group_signal('@同事甲 现在填一下这个表，给你们增加供应商平台的权限'),
+                    'directive_capture',
+                )
+                self.assertEqual(
+                    group_risk_triage.classify_group_signal('本周先把咱们的新仓库ERP搞好'),
+                    'directive_capture',
+                )
+                self.assertIsNone(group_risk_triage.classify_group_signal('已完成'))
+                self.assertTrue(group_risk_triage.inspect_unmentioned(transport, 'ev_dir_1', directive_ev, user))
+                dir_payload = transport.call.call_args[0][4]
+                self.assertEqual(dir_payload['signal_hint'], 'directive_capture')
+                self.assertEqual(dir_payload['mentions'], ['同事甲'])
             db.close()
+
+    def test_ambient_main_group_polling_initializes_safe_recent_cursor_without_ancient_replay(self):
+        import json
+        import time
+        import production
+        with tempfile.TemporaryDirectory() as tmp:
+            tr = production.Transport(tmp, 'k' * 32)
+            try:
+                tr.last_refresh = time.time()
+                now_ms = int(time.time() * 1000)
+                msg = {
+                    'message_id': 'om_ambient_1',
+                    'chat_id': 'oc_main_watch',
+                    'msg_type': 'text',
+                    'create_time': str(now_ms),
+                    'sender': {'id': 'ou_colleague', 'sender_type': 'user'},
+                    'body': {'content': json.dumps({'text': '这个只有编码没有名称'})},
+                }
+                fake_resp = MagicMock()
+                fake_resp.json.return_value = {'code': 0, 'data': {'items': [msg], 'has_more': False}}
+                with patch.dict('os.environ', {'SOAI_DAVID_AUTONOMY': 'on'}), \
+                     patch.object(group_risk_triage.feishu, 'MAIN_CHAT_ID', 'oc_main_watch'), \
+                     patch.object(tr, 'call', return_value={'groups': []}), \
+                     patch('production.feishu._h', return_value={}), \
+                     patch('production.requests.get', return_value=fake_resp) as mock_get:
+                    tr.poll_waiting_groups()
+
+                self.assertEqual(mock_get.call_count, 1)
+                params = mock_get.call_args.kwargs['params']
+                self.assertEqual(params['container_id'], 'oc_main_watch')
+                # First boot ambient cursor looks back at most ~60s, never ancient history
+                self.assertLessEqual(params['end_time'] - params['start_time'], 65)
+                self.assertEqual(tr.db.execute('SELECT count(*) FROM inbox').fetchone()[0], 1)
+            finally:
+                tr.db.close()
 
 
 class TestErpEvolverSafetyAndReplyFlow(unittest.TestCase):
