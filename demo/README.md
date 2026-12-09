@@ -23,12 +23,16 @@ Click "大飞" in the bottom-right corner and ask:
 演示里的回答是写好的剧本(`chat_scripts.json`),真实部署里是模型调用 ERP 工具现查现答。
 In the demo the answers are scripted; in a real deployment the model calls ERP tools live.
 
-## 飞书里的一天 / A day in Feishu
+## 飞书视角 / In the team chat
 
-演示后端起来以后打开 <http://127.0.0.1:6001/feishu>:大飞早上给每个人私聊派活、同事回复后记进展、群里看到不良品照片开议题、收工前催办,自动播放。
-加 `?scene=ops` 看第二个场景:它自己盯产线、在全员群预警、自己给 ERP 提改进并公示上线。加 `?static=1` 一次看全部。消息格式照代码里真实的模板写(`coo/remind.py`、`coo/agent.py`),聊天界面是仿的。
+演示后端起来以后打开 <http://127.0.0.1:6001/feishu>,三个场景自动播放(聊天界面是仿的,数据是虚构的):
+- 默认:**统筹整个公司**:每小时盘点、主动约会、群里讨论、会议纪要落成 ERP 任务、出 DFMEA、给老板发简报;
+- `?scene=ops`:**盯产线、自己改 ERP**:全员群预警、沙盒里写改进、公示 5 分钟后上线、探活;
+- `?scene=day`:**每个人的一天**:早上私聊派活、回复记进展、群里看图开议题、收工前催办。
 
-Open <http://127.0.0.1:6001/feishu> to watch a day of the AI COO in the team chat (morning dispatch, progress replies, an issue opened from a group photo, the evening follow-up). `?scene=ops` shows it alerting on the production line and shipping a fix to its own ERP.
+加 `?static=1` 一次看全部。消息格式照代码里真实的模板写。
+
+Open <http://127.0.0.1:6001/feishu> to watch the AI COO run the company (default), watch the line and fix its own ERP (`?scene=ops`), or go through everyone's day (`?scene=day`).
 
 ## 在线版 / Online
 

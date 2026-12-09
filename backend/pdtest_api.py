@@ -156,12 +156,19 @@ def validate(envelope):
     context = record.get('context') or {}
     if not isinstance(context, dict):
         raise ValueError('工位归属格式无效。')
+    product_code = _text(context.get('product_code'))
+    if not product_code:
+        configuration = record.get('configuration')
+        if isinstance(configuration, dict):
+            cloud = configuration.get('cloud')
+            if isinstance(cloud, dict):
+                product_code = _text(cloud.get('product_code'))
     return {'run_id': run_id, 'digest': digest, 'serial': serial, 'document': doc,
             'started_at': _iso(record.get('started_at'), True), 'ended_at': _iso(record.get('ended_at')),
             'status': record['status'], 'judgment': judgment, 'method': recipe['method'],
             'pd_max_pc': max(peaks) if peaks else None, 'sample_count': len(samples),
-            'demo': record['demo'], **{key: _text(context.get(key)) for key in
-                                      ('product_code', 'company', 'line', 'station', 'deployment_id')}}
+            'demo': record['demo'], 'product_code': product_code,
+            **{key: _text(context.get(key)) for key in ('company', 'line', 'station', 'deployment_id')}}
 
 
 def verdict(value):

@@ -1,6 +1,6 @@
 # An AI as COO: ten rules we learned in production
 
-open-coo's assistant, "大飞 / David Zhang", is not a demo. Every day it works in the Feishu (Lark) chats and the ERP of a small hardware factory: it dispatches the morning's work, chases suppliers, opens quality issues, follows long-running matters and sits in meetings to take minutes.
+We let an AI run our company. Everyone reports to open-coo's AI COO, "大飞 / David Zhang": every hour it reviews everything in progress and pushes it, books meetings and files the decisions, settles things in group chats, drafts DFMEAs, watches the production line, briefs the boss and fixes its own ERP. Feishu (Lark) and the ERP give it more than 90% of the company's context.
 Each rule below is enforced in code, and most of them were forced on us by something that went wrong.
 
 [中文](lessons.zh-CN.md)

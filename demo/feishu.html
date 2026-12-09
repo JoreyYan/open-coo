@@ -90,8 +90,9 @@
     <div class="sub" id="sub"></div>
   </div>
   <nav class="tabs">
-    <a href="?scene=day" id="tab-day">一天的派活</a>
+    <a href="?scene=run" id="tab-run">统筹整个公司</a>
     <a href="?scene=ops" id="tab-ops">盯产线 · 自己改 ERP</a>
+    <a href="?scene=day" id="tab-day">每个人的一天</a>
   </nav>
   <div class="clock"><span class="t" id="clock"></span><span class="what" id="what"></span></div>
 </header>
@@ -105,8 +106,9 @@ const AV = {
   li: '<div class="av" style="background:#9b59b6">李</div>',
   qian: '<div class="av" style="background:#16a085">钱</div>',
   zhao: '<div class="av" style="background:#2c3e50">赵</div>',
+  chen: '<div class="av" style="background:#c0392b">陈</div>',
 }
-const NAMES = { bot: '大飞', wang: '王工', li: '李工', qian: '钱师傅（东湖代工厂）', zhao: '赵总' }
+const NAMES = { bot: '大飞', wang: '王工', li: '李工', qian: '钱师傅（东湖代工厂）', zhao: '赵总', chen: '陈工' }
 const card = (title, body, tone = '') =>
   `<div class="card"><div class="ch ${tone}">${title}</div><div class="cb">${body}</div></div>`
 const bubble = (t) => `<div class="bubble">${t}</div>`
@@ -124,9 +126,71 @@ const photo = () => {
 }
 
 const SCENES = {
+  // ---------------- 场景零:统筹整个公司(主场景) ----------------
+  run: {
+    title: 'AI 接管公司：大飞统筹的一天',
+    sub: '示例磁电 · 2026-12-09 周三 · 示意图：聊天界面为仿制，数据为虚构',
+    staticLabel: ['10:00 → 17:41', '盘点 → 约会 → 群里讨论 → 会议落账 → DFMEA → 老板拍板'],
+    foot: '流程照代码：每小时统筹盘点 dsh/skills/coo-review（派工、催办、升级、约会、简报）、飞书日历约会 dsh/meetings.py、会议纪要 dsh/meeting_bot.py、DFMEA 资料包 /api/erp/ai/dossier。',
+    cols: '1.3fr 1fr 0.95fr',
+    windows: [
+      { id: 'grp', av: '<div class="av" style="background:#b45309">交</div>', name: 'DM-T2201 交付攻坚群', tag: '群', meta: '9 人 · 王工、周工、陈工、赵总、大飞……' },
+      { id: 'boss', av: 'bot', name: '大飞', tag: '机器人', meta: '赵总（总经理）的私聊', me: 'zhao' },
+      { id: 'back', log: true, name: '大飞后台', meta: '同一时间，它在做什么' },
+    ],
+    steps: [
+      { t: '10:00', what: '每小时统筹盘点', to: 'back',
+        log: ['🧭', '<b>统筹盘点</b>：全公司在办 47 件，逐件看\nPO-2612-009 恒拓 PQ65 等回交期已 4 个工作日，催了 3 轮没进展\n<span class="dim">规则：没进展 3 轮就换办法 → 约会，拉上相关的人当面定</span>'] },
+      { t: '10:01', what: '主动约会', to: 'back',
+        log: ['📅', '<b>查忙闲</b>：王工、周工、陈工、赵总 14:00–14:30 都空\n→ 在飞书日历建视频会议，发邀请'] },
+      { t: '10:02', what: '主动约会', to: 'grp', who: 'bot', stamp: '10:02',
+        html: card('【约会 · 今天 14:00】PQ65 断供风险',
+`影响：DM-T2201 12/31 那波 150 台（远川能源 SO-2612-006，1/5 前要货）
+参会：王工、周工、陈工、赵总（飞书日程已发，带会议链接）
+要定的三件事：
+  ① 恒拓现货能不能先调 150 套
+  ② 要不要启动二供
+  ③ 要不要提前跟远川说
+会前材料：PO-2612-009 往来记录、PQ65 库存 150 套、二供候选鼎盛磁材的报价`, 'violet') },
+      { t: '10:15', what: '群里讨论', to: 'grp', who: 'wang', stamp: '10:15',
+        html: bubble('恒拓业务说压机周五修好，但没给书面交期') },
+      { t: '10:16', what: '群里讨论', to: 'grp', who: 'bot',
+        html: bubble('收到，记进 PO-2612-009 的进展，引的是你的原话。\n"周五修好"还没有书面确认，不能当交期用；下午会上二供要定下来，鼎盛磁材的样品记录我也放进会前材料了。') },
+      { t: '14:00', what: '进会记录', to: 'back',
+        log: ['🎙️', '<b>进会</b>：大飞加入飞书会议，实时转写，边听边拿 ERP 核对\n<span class="dim">王工说"恒拓仓库还有 300 套现货" → 查 ERP：恒拓上周出货单写的是 280 套，会上提醒</span>'] },
+      { t: '14:32', what: '会议纪要，行动项直接落账', to: 'grp', who: 'bot', stamp: '14:32',
+        html: card('【会议纪要 · PQ65 断供风险】',
+`定了：
+  1. 王工今天找恒拓调现货 150 套给 12/31 那波 → T-20261209-5，截止 12/11
+  2. 启动二供：陈工 12/16 前评估鼎盛磁材样品 → T-20261209-6
+  3. 12/31 那波先不跟远川说，12/12 再看 → 赵总定
+行动项已登记 ERP，回执已读回；到点我来追。`, 'green') },
+      { t: '15:10', what: '人把专业活交给它', to: 'grp', who: 'chen', stamp: '15:10',
+        html: bubble('<span class="at">@大飞</span> DM-C0450 的 DFMEA 你先出个初稿，周四要评审') },
+      { t: '15:11', what: '取全量资料', to: 'back',
+        log: ['📦', '<b>取资料包</b> <code>/api/erp/ai/dossier?code=DM-C0450</code>\n图纸 3、承认书 2、品质议题 2、测试记录 0\n<span class="dim">资料包写明缺口：本品没有测试记录 → 发生度 O、探测度 D 不能凭空给</span>'] },
+      { t: '15:26', what: '出 DFMEA 初稿', to: 'grp', who: 'bot', stamp: '15:26',
+        html: card('【DFMEA 初稿 · DM-C0450 谐振电感】',
+`· 28 个失效模式，RPN ≥ 100 的 5 项：温升超限、绕组绝缘击穿、局放、磁芯开裂、端子虚焊
+· 本品还没有测试记录：O、D 先从同工艺的 DM-T2201 迁移，逐项标了"迁移值，待本品数据回填"
+· 已写进飞书文档，挂到 ERP 研发门禁（DVT 前必备）
+周四评审前，请陈工补上温升试验报告。`, 'warm') },
+      { t: '17:30', what: '给老板的简报', to: 'boss', who: 'bot', stamp: '17:30',
+        html: card('【大飞 · 12-09 简报】赵总',
+`今天我拍板推进了 11 件事，下面 3 件要你定：
+  1. 12/31 那波要不要提前跟远川说（会上定了 12/12 再看）
+  2. 鼎盛磁材二供样品费 ¥3,600，要你批
+  3. 北岸储能对账差 ¥18,600：孙姐查到是单价版本不一致，按哪个价开票？`) },
+      { t: '17:41', what: '老板一句话拍板', to: 'boss', who: 'zhao', stamp: '17:41',
+        html: bubble('1 按会上定的；2 批了；3 按新价开红字') },
+      { t: '17:41', what: '老板一句话拍板', to: 'boss', who: 'bot',
+        html: bubble('<span class="ok">收到</span>。\n② 样品费已按你的指示写进 ERP，回执已读回；\n③ 已派给孙姐 T-20261209-8，按新价开红字，截止 12/11；\n明早 8:30 照常给大家派工。') },
+    ],
+  },
+
   // ---------------- 场景一:一天的派活 ----------------
   day: {
-    title: '大飞在飞书里的一天',
+    title: '每个人的一天：派活、汇报、开议题',
     sub: '示例磁电 · 2026-12-09 周三 · 示意图：聊天界面为仿制，数据为虚构',
     staticLabel: ['08:30 → 17:30', '一天'],
     foot: '消息格式取自代码里的真实模板（coo/remind.py、coo/agent.py）。主动派工、催办只发私聊；群里有人问才在群里答。',
@@ -246,8 +310,8 @@ const SCENES = {
 }
 
 const q = new URLSearchParams(location.search)
-const S = SCENES[q.get('scene')] || SCENES.day
-document.getElementById('tab-' + (SCENES[q.get('scene')] ? q.get('scene') : 'day')).classList.add('on')
+const S = SCENES[q.get('scene')] || SCENES.run
+document.getElementById('tab-' + (SCENES[q.get('scene')] ? q.get('scene') : 'run')).classList.add('on')
 document.title = S.title + ' · open-coo 演示'
 document.getElementById('title').textContent = S.title
 document.getElementById('sub').textContent = S.sub

@@ -54,7 +54,7 @@ async function main() {
   // 开发服务器第一次打开每个页面都要现编译,先替用户把常用页面编一遍,免得登录后对着白屏等。
   console.log('\n正在预热页面(第一次要一两分钟)……')
   await warm(['/login', '/', '/erp', '/erp/delivery', '/erp/quality-issues', '/erp/loadtest', '/erp/coo/matters'])
-  console.log('\n  演示站: http://localhost:3000  (不用登录,直接进)\n  飞书里的一天: http://127.0.0.1:6001/feishu\n  按 Ctrl+C 退出。\n')
+  console.log('\n  演示站: http://localhost:3000  (不用登录,直接进)\n  看它统筹公司: http://127.0.0.1:6001/feishu\n  按 Ctrl+C 退出。\n')
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
