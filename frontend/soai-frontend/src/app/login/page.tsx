@@ -1,11 +1,11 @@
 "use client";
 
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useAuth } from '@/contexts/AuthContext';
-import { SITE, LOGO_TEXT } from '@/lib/site'
+import { SITE, LOGO_TEXT, DEMO_MODE } from '@/lib/site'
 
 // Separate component that uses useSearchParams
 function LoginForm() {
@@ -23,6 +23,15 @@ function LoginForm() {
 
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // 演示站:不出登录框,直接用演示账号进(假数据后端谁都放行)。生产配置里 DEMO_MODE 为空。
+  useEffect(() => {
+    if (!DEMO_MODE) return;
+    signIn('', '').then((r) => {
+      if (r.success) router.replace(returnUrl === '/' ? '/erp' : returnUrl);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({
@@ -73,6 +82,10 @@ function LoginForm() {
       setLoading(false);
     }
   };
+
+  if (DEMO_MODE) {
+    return <div className="min-h-screen flex items-center justify-center text-slate-500">正在进入演示…</div>;
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 p-4">

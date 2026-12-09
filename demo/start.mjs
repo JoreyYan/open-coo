@@ -7,7 +7,7 @@
  * 做三件事:
  *   1. 前端配置还是空的(没部署过)就换成演示配置(虚构公司"示例磁电");已经填过的不动;
  *   2. 前端没装依赖就 npm install(第一次要几分钟);
- *   3. 起演示后端(6001)和前端开发服务器(3000),打开 http://localhost:3000 随便输个邮箱密码登录。
+ *   3. 起演示后端(6001)和前端开发服务器(3000),打开 http://localhost:3000 直接进(不用登录)。
  */
 import { spawn } from 'node:child_process'
 import { copyFileSync, existsSync, readFileSync } from 'node:fs'
@@ -54,7 +54,7 @@ async function main() {
   // 开发服务器第一次打开每个页面都要现编译,先替用户把常用页面编一遍,免得登录后对着白屏等。
   console.log('\n正在预热页面(第一次要一两分钟)……')
   await warm(['/login', '/', '/erp', '/erp/delivery', '/erp/quality-issues', '/erp/loadtest', '/erp/coo/matters'])
-  console.log('\n  演示站: http://localhost:3000  (任意邮箱、密码登录)\n  飞书里的一天: http://127.0.0.1:6001/feishu\n  按 Ctrl+C 退出。\n')
+  console.log('\n  演示站: http://localhost:3000  (不用登录,直接进)\n  飞书里的一天: http://127.0.0.1:6001/feishu\n  按 Ctrl+C 退出。\n')
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))

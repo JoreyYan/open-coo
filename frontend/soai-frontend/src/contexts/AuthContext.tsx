@@ -3,6 +3,7 @@
 // Updated: Added refresh lock to prevent concurrent token refresh
 import React, { createContext, useCallback, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import { getApiUrl } from '@/lib/api-config';
+import { DEMO_MODE } from '@/lib/site';
 // 引入即生效:发往后端 /api/ 的 fetch 自动带登录令牌(见 lib/auth-fetch.ts)。
 import { setAuthRefresher, syncAuthCookie } from '@/lib/auth-fetch';
 
@@ -201,6 +202,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           } else if (!cancelled) {
             sessionRef.current = parsedSession;
             setSession(parsedSession);
+          }
+        } else if (DEMO_MODE) {
+          // 演示站(假数据后端):不让人输邮箱密码,直接用演示账号进。生产配置里 DEMO_MODE 为空,走不到这里。
+          const response = await fetch(getApiUrl('api/auth/signin'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ demo: true }),
+          });
+          const data = await response.json().catch(() => ({} as { success?: boolean }));
+          if (!cancelled && data.success && data.session && data.user) {
+            const demoSession: AuthSession = {
+              access_token: data.session.access_token,
+              refresh_token: data.session.refresh_token,
+            };
+            sessionRef.current = demoSession;
+            setSession(demoSession);
+            setUser(data.user);
+            localStorage.setItem('auth_session', JSON.stringify(demoSession));
+            localStorage.setItem('auth_user', JSON.stringify(data.user));
           }
         }
       } catch (error) {

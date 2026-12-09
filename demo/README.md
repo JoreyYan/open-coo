@@ -9,8 +9,8 @@ No database, no Feishu, no LLM key, no accounts. Everything you see is made-up d
 node demo/start.mjs
 ```
 
-然后打开 <http://localhost:3000>,随便输个邮箱和密码登录。需要 Node 18 以上(推荐 22)。
-Then open <http://localhost:3000> and sign in with any email and password. Node 18+ (22 recommended).
+然后打开 <http://localhost:3000>,不用登录,直接进。需要 Node 18 以上(推荐 22)。
+Then open <http://localhost:3000>. There is no sign-in. Node 18+ (22 recommended).
 
 右下角的"大飞"按钮是 AI COO,可以问它:
 Click "大飞" in the bottom-right corner and ask:

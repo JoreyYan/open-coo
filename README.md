@@ -72,7 +72,7 @@ It does not make up numbers. **Facts come from the ERP, judgement comes from the
 
 ## Try it
 
-**Online:** <https://open-coo-demo.vercel.app>. Sign in with any email and password. Everything is made-up data for a fictional company.
+**Online:** <https://open-coo-demo.vercel.app>. No sign-in. Everything is made-up data for a fictional company.
 
 **On your machine, in two minutes** (no database, no Feishu, no LLM key, no accounts):
 
@@ -82,7 +82,7 @@ cd open-coo
 node demo/start.mjs        # Node 18+; first run installs the frontend (~2 min)
 ```
 
-Open <http://localhost:3000>, sign in with any email and password, then click **大飞** in the bottom-right corner and ask *"22kW 这个月还能发多少台？卡在哪？"* ("How many 22kW units can we still ship this month, and what's blocking it?"). More in [`demo/`](demo/).
+Open <http://localhost:3000> (no sign-in), then click **大飞** in the bottom-right corner and ask *"22kW 这个月还能发多少台？卡在哪？"* ("How many 22kW units can we still ship this month, and what's blocking it?"). More in [`demo/`](demo/).
 
 ## What's inside
 

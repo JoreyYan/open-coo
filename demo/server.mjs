@@ -8,7 +8,7 @@
  * 然后另开一个终端:
  *   cd frontend/soai-frontend && npm install
  *   NEXT_PUBLIC_API_URL=http://127.0.0.1:6001 npm run dev
- *   打开 http://localhost:3000/login ,任意邮箱密码登录。
+ *   打开 http://localhost:3000 直接进(演示配置 DEMO_MODE=1,前端自动用演示账号登录)。
  *
  * 规则:
  *   - fixtures/*.json 里的键是 "METHOD /path"(不含 query),值是原样返回的 JSON。
@@ -173,7 +173,7 @@ export async function handle(req, res) {
     return sendJson(res, 200, { success: true, status: 'ok', demo: true })
   }
 
-  // 登录:任意邮箱密码都放行,返回假数据里的那个用户
+  // 登录:演示站前端会自动调这里(DEMO_MODE),谁都放行,返回假数据里的那个用户
   if (method === 'POST' && (path === '/api/auth/signin' || path === '/api/auth/refresh' || path === '/api/auth/signup')) {
     const body = lookup('POST', '/api/auth/signin')
     if (body) return sendJson(res, 200, withToken(body))

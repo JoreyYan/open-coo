@@ -13,6 +13,7 @@ type SiteConfig = {
   COMPANY_SHORT: string
   CORE_VENDOR: string            // 磁芯出厂端那家的简称
   DEFAULT_RECEIVER: string       // 请购/下单默认收货人(飞书选项按这个前缀匹配)
+  DEMO_MODE: string              // "1" = 演示站(假数据后端):打开就用演示账号自动进入,不出登录框。生产留空
   FEISHU_DOC_HOST: string
   LOAD_POWER_BRAND: string
   LOGIN_LOGO: string             // 登录页 logo 图片路径(空 = 用 LOGO_TEXT 的方块)
@@ -34,6 +35,9 @@ export const ASSISTANT_NAME = SITE.ASSISTANT_NAME || '大飞'
 
 /** 导航栏 logo 方块里的字 */
 export const LOGO_TEXT = SITE.LOGO_TEXT || Array.from(SITE.COMPANY_SHORT || 'C')[0]
+
+/** 演示站:不要登录框,打开就进 */
+export const DEMO_MODE = SITE.DEMO_MODE === '1'
 
 /** 默认采购主体 */
 export const DEFAULT_BUYER = SITE.COMPANY_ENTITIES[0] ?? ''
