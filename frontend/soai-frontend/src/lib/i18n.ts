@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { SITE } from '@/lib/site'
 
 export type Locale = 'zh' | 'en'
 
@@ -20,8 +21,11 @@ export function detectLocale(): Locale {
   } catch {
     // ignore storage/URL errors
   }
-  const nav = typeof navigator !== 'undefined' ? navigator.language.toLowerCase() : ''
-  return nav.startsWith('en') ? 'en' : 'zh'
+  if (SITE.DEFAULT_LANG === 'auto') {
+    const nav = typeof navigator !== 'undefined' ? navigator.language.toLowerCase() : ''
+    return nav.startsWith('en') ? 'en' : 'zh'
+  }
+  return SITE.DEFAULT_LANG === 'en' ? 'en' : 'zh'
 }
 
 export function setLocale(lang: Locale) {

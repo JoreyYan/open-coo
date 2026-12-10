@@ -16,11 +16,11 @@ import { useLocale } from '@/lib/i18n'
 
 const EN_LABELS: Record<string, string> = {
   // Groups
-  '订单交付': 'Orders & Delivery',
-  '生产品质': 'Production & Quality',
-  '采购供应': 'Procurement & Supply',
+  '订单交付': 'Orders',
+  '生产品质': 'Quality',
+  '采购供应': 'Purchasing',
   '仓库': 'Warehouse',
-  '项目研发': 'Projects & R&D',
+  '项目研发': 'R&D',
   '财务中心': 'Finance',
   '设置': 'Settings',
   // Sections
@@ -451,14 +451,14 @@ export default function ErpNav() {
           <span className="font-bold text-slate-900 text-sm hidden lg:inline">{SITE.COMPANY_SHORT} ERP</span>
         </Link>
 
-        <nav className="flex items-center gap-0.5 flex-1 h-full min-w-0">
+        <nav className="flex items-center gap-0.5 flex-1 h-full min-w-0 overflow-x-auto">
           {GROUPS.map(g => {
             const isOpen = open === g.label
             const isActive = active === g.label
             return (
               <button key={g.label}
                 onClick={e => toggle(g.label, e)}
-                className={`h-full px-2.5 text-sm flex items-center gap-1 border-b-2 transition-colors whitespace-nowrap shrink-0
+                className={`h-full px-2 text-[13px] flex items-center gap-1 border-b-2 transition-colors whitespace-nowrap shrink-0
                   ${isActive ? 'border-blue-600 text-blue-700 font-medium' : 'border-transparent text-slate-600 hover:text-slate-900'}`}>
                 {tr(g.label)}
                 {(groupBadges[g.label] || []).map((b, i) => <Badge key={i} {...b} />)}
