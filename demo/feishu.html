@@ -12,6 +12,7 @@
                 (dsh/runtime/ops-stream.mjs)→ 沙盒改 ERP、开 PR、主群公示 5 分钟、自动合并、探活
                 (dsh/erp_evolver.py,消息格式照 _format_upgrade_post 等)→ 新规则再预警 → 常驻探针
   打开:node demo/server.mjs 之后访问 http://127.0.0.1:6001/feishu
+  ?lang=en 英文版(场景和数据同中文版,消息译成英文);不带 lang 是中文。
   ?static=1 一次显示全部;?manual=1 不自动播放;window.__show(n, typing) 显示到第 n 步(截图用)。
 -->
 <style>
@@ -21,12 +22,15 @@
   header { display:flex; align-items:center; gap:16px; padding:14px 28px; background:#fff; border-bottom:1px solid var(--line); }
   header h1 { font-size:20px; margin:0; font-weight:700; }
   header .sub { color:var(--sub); font-size:13px; }
-  .tabs { display:flex; gap:6px; margin-left:18px; }
-  .tabs a { text-decoration:none; color:#4e5969; font-size:13px; padding:5px 12px; border-radius:999px; border:1px solid var(--line); background:#fff; }
+  header > div:first-child { min-width:0; flex:1 1 auto; }
+  .tabs { display:flex; gap:6px; margin-left:18px; flex:none; }
+  .tabs a { white-space:nowrap; text-decoration:none; color:#4e5969; font-size:13px; padding:5px 12px; border-radius:999px; border:1px solid var(--line); background:#fff; }
   .tabs a.on { background:#1f2329; color:#fff; border-color:#1f2329; }
-  .clock { margin-left:auto; display:flex; align-items:center; gap:10px; }
+  .tabs a.lang { border-style:dashed; color:#2a5ad7; }
+  html[lang=en] body { font-family: system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif; }
+  .clock { margin-left:auto; flex:none; display:flex; align-items:center; gap:10px; }
   .clock .t { font: 700 22px/1 ui-monospace,"Cascadia Mono",Consolas,monospace; color:var(--blue); }
-  .clock .what { background:#e8efff; color:#2a5ad7; padding:4px 10px; border-radius:999px; font-size:13px; font-weight:600; }
+  .clock .what { white-space:nowrap; background:#e8efff; color:#2a5ad7; padding:4px 10px; border-radius:999px; font-size:13px; font-weight:600; }
   main { display:grid; gap:18px; padding:18px 28px 10px; height: calc(100vh - 96px); }
   .win { background:#fff; border:1px solid var(--line); border-radius:14px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 1px 2px rgba(0,0,0,.04); }
   .win.focus { border-color:#9db7ff; box-shadow:0 0 0 3px #e3ebff; }
@@ -89,26 +93,39 @@
     <h1 id="title"></h1>
     <div class="sub" id="sub"></div>
   </div>
-  <nav class="tabs">
-    <a href="?scene=run" id="tab-run">统筹整个公司</a>
-    <a href="?scene=ops" id="tab-ops">盯产线 · 自己改 ERP</a>
-    <a href="?scene=day" id="tab-day">每个人的一天</a>
-  </nav>
+  <nav class="tabs" id="tabs"></nav>
   <div class="clock"><span class="t" id="clock"></span><span class="what" id="what"></span></div>
 </header>
 <main id="main"></main>
 <footer id="foot"></footer>
 
 <script>
+const q = new URLSearchParams(location.search)
+const LANG = q.get('lang') === 'en' ? 'en' : 'zh'
+document.documentElement.lang = LANG === 'en' ? 'en' : 'zh-CN'
+const UI = {
+  zh: {
+    tabs: { run: '统筹整个公司', ops: '盯产线 · 自己改 ERP', day: '每个人的一天' },
+    other: 'English', typing: '大飞正在输入…', suffix: ' · open-coo 演示',
+    av: { bot: '飞', wang: '王', li: '李', qian: '钱', zhao: '赵', chen: '陈' },
+    names: { bot: '大飞', wang: '王工', li: '李工', qian: '钱师傅（东湖代工厂）', zhao: '赵总', chen: '陈工' },
+  },
+  en: {
+    tabs: { run: 'Runs the company', ops: 'Watches the line, fixes its ERP', day: 'Everyone’s day' },
+    other: '中文', typing: 'David is typing…', suffix: ' · open-coo demo',
+    av: { bot: 'D', wang: 'W', li: 'L', qian: 'Q', zhao: 'Z', chen: 'C' },
+    names: { bot: 'David', wang: 'Wang', li: 'Li', qian: 'Qian (Donghu factory)', zhao: 'Zhao (CEO)', chen: 'Chen' },
+  },
+}[LANG]
 const AV = {
-  bot: '<div class="av bot">飞</div>',
-  wang: '<div class="av" style="background:#e8833a">王</div>',
-  li: '<div class="av" style="background:#9b59b6">李</div>',
-  qian: '<div class="av" style="background:#16a085">钱</div>',
-  zhao: '<div class="av" style="background:#2c3e50">赵</div>',
-  chen: '<div class="av" style="background:#c0392b">陈</div>',
+  bot: `<div class="av bot">${UI.av.bot}</div>`,
+  wang: `<div class="av" style="background:#e8833a">${UI.av.wang}</div>`,
+  li: `<div class="av" style="background:#9b59b6">${UI.av.li}</div>`,
+  qian: `<div class="av" style="background:#16a085">${UI.av.qian}</div>`,
+  zhao: `<div class="av" style="background:#2c3e50">${UI.av.zhao}</div>`,
+  chen: `<div class="av" style="background:#c0392b">${UI.av.chen}</div>`,
 }
-const NAMES = { bot: '大飞', wang: '王工', li: '李工', qian: '钱师傅（东湖代工厂）', zhao: '赵总', chen: '陈工' }
+const NAMES = UI.names
 const card = (title, body, tone = '') =>
   `<div class="card"><div class="ch ${tone}">${title}</div><div class="cb">${body}</div></div>`
 const bubble = (t) => `<div class="bubble">${t}</div>`
@@ -125,7 +142,7 @@ const photo = () => {
     '<text x="8" y="132" font-size="11" fill="#fff" font-family="sans-serif">IMG_2031.jpg</text></svg></div>'
 }
 
-const SCENES = {
+const SCENES_ZH = {
   // ---------------- 场景零:统筹整个公司(主场景) ----------------
   run: {
     title: 'AI 接管公司：大飞统筹的一天',
@@ -134,7 +151,7 @@ const SCENES = {
     foot: '流程照代码：每小时统筹盘点 dsh/skills/coo-review（派工、催办、升级、约会、简报）、飞书日历约会 dsh/meetings.py、会议纪要 dsh/meeting_bot.py、DFMEA 资料包 /api/erp/ai/dossier。',
     cols: '1.3fr 1fr 0.95fr',
     windows: [
-      { id: 'grp', av: '<div class="av" style="background:#b45309">交</div>', name: 'DM-T2201 交付攻坚群', tag: '群', meta: '9 人 · 王工、周工、陈工、赵总、大飞……' },
+      { id: 'grp', av: '<div class="av" style="background:#b45309">交</div>', name: 'DM-T2201 交付攻坚群', tag: '群', group: true, meta: '9 人 · 王工、周工、陈工、赵总、大飞……' },
       { id: 'boss', av: 'bot', name: '大飞', tag: '机器人', meta: '赵总（总经理）的私聊', me: 'zhao' },
       { id: 'back', log: true, name: '大飞后台', meta: '同一时间，它在做什么' },
     ],
@@ -197,7 +214,7 @@ const SCENES = {
     cols: '1fr 1fr 1fr',
     windows: [
       { id: 'wang', av: 'bot', name: '大飞', tag: '机器人', meta: '王工（采购）的私聊', me: 'wang' },
-      { id: 'grp', av: '<div class="av" style="background:#1f9d55">品</div>', name: '品质 · 东湖代工厂对接', tag: '群', meta: '8 人 · 李工、钱师傅、大飞……' },
+      { id: 'grp', av: '<div class="av" style="background:#1f9d55">品</div>', name: '品质 · 东湖代工厂对接', tag: '群', group: true, meta: '8 人 · 李工、钱师傅、大飞……' },
       { id: 'li', av: 'bot', name: '大飞', tag: '机器人', meta: '李工（品质）的私聊', me: 'li' },
     ],
     steps: [
@@ -252,7 +269,7 @@ const SCENES = {
     foot: '流程照代码：实时数据流 dsh/ops_stream.py → 预警 dsh/runtime/ops-stream.mjs → 自主改 ERP dsh/erp_evolver.py（沙盒、门禁、主群公示、自动合并、探活、失败回滚）。',
     cols: '1.3fr 1fr',
     windows: [
-      { id: 'main', av: '<div class="av" style="background:#0f766e">示</div>', name: '示例磁电 · 全员群', tag: '群', meta: '36 人 · 主动预警和 ERP 升级公示都发在这里' },
+      { id: 'main', av: '<div class="av" style="background:#0f766e">示</div>', name: '示例磁电 · 全员群', tag: '群', group: true, meta: '36 人 · 主动预警和 ERP 升级公示都发在这里' },
       { id: 'back', log: true, name: '大飞后台', meta: '同一时间，它在做什么' },
     ],
     steps: [
@@ -309,10 +326,202 @@ const SCENES = {
   },
 }
 
-const q = new URLSearchParams(location.search)
-const S = SCENES[q.get('scene')] || SCENES.run
-document.getElementById('tab-' + (SCENES[q.get('scene')] ? q.get('scene') : 'run')).classList.add('on')
-document.title = S.title + ' · open-coo 演示'
+// 英文版:场景、数据、时间点和中文版一一对应,只是把消息译成英文(?lang=en)。
+const EN_SUB = 'Demo Magnetics · Wed, Dec 9, 2026 · Mock chat UI, made-up data, messages translated from Chinese'
+const SCENES_EN = {
+  run: {
+    title: 'AI runs the company: a day with David, the AI COO',
+    sub: EN_SUB,
+    staticLabel: ['10:00 → 17:41', 'review → meeting → group chat → minutes → DFMEA → boss decides'],
+    foot: 'Follows the code: hourly review dsh/skills/coo-review (assign, chase, escalate, book meetings, brief), Feishu calendar booking dsh/meetings.py, meeting minutes dsh/meeting_bot.py, DFMEA dossier /api/erp/ai/dossier.',
+    cols: '1.3fr 1fr 0.95fr',
+    windows: [
+      { id: 'grp', av: '<div class="av" style="background:#b45309">T</div>', name: 'DM-T2201 delivery task force', tag: 'Group', group: true, meta: '9 people · Wang, Zhou, Chen, Zhao, David…' },
+      { id: 'boss', av: 'bot', name: 'David', tag: 'Bot', meta: 'Private chat with Zhao (CEO)', me: 'zhao' },
+      { id: 'back', log: true, name: 'David · behind the scenes', meta: 'What it’s doing at the same moment' },
+    ],
+    steps: [
+      { t: '10:00', what: 'Hourly review', to: 'back',
+        log: ['🧭', '<b>Hourly review</b>: 47 open items across the company, checked one by one\nPO-2612-009 Hengtuo PQ65: 4 working days waiting for a ship date, chased 3 times, no progress\n<span class="dim">Rule: 3 rounds with no progress → change tactics → book a meeting and get the right people to decide</span>'] },
+      { t: '10:01', what: 'Books a meeting on its own', to: 'back',
+        log: ['📅', '<b>Checks calendars</b>: Wang, Zhou, Chen and Zhao are all free 14:00–14:30\n→ creates a Feishu video meeting and sends the invites'] },
+      { t: '10:02', what: 'Books a meeting on its own', to: 'grp', who: 'bot', stamp: '10:02',
+        html: card('Meeting · today 14:00 · PQ65 supply risk',
+`Impact: the 150-unit DM-T2201 wave on 12/31 (Yuanchuan Energy SO-2612-006, needed by 1/5)
+Attendees: Wang, Zhou, Chen, Zhao (Feishu invite sent, with meeting link)
+Three things to decide:
+  ① Can Hengtuo release 150 sets from stock first?
+  ② Do we bring in a second source?
+  ③ Do we warn Yuanchuan early?
+Pre-reads: PO-2612-009 history, PQ65 stock of 150 sets, quote from second-source candidate Dingsheng Magnetics`, 'violet') },
+      { t: '10:15', what: 'Discussion in the group', to: 'grp', who: 'wang', stamp: '10:15',
+        html: bubble('Hengtuo’s sales rep says the press will be fixed Friday, but there’s no ship date in writing') },
+      { t: '10:16', what: 'Discussion in the group', to: 'grp', who: 'bot',
+        html: bubble('Got it. Logged under PO-2612-009, quoting you word for word.\n“Fixed Friday” isn’t confirmed in writing, so it can’t count as a ship date. The second source needs settling at this afternoon’s meeting; I’ve added Dingsheng Magnetics’ sample records to the pre-reads.') },
+      { t: '14:00', what: 'Joins the meeting and takes notes', to: 'back',
+        log: ['🎙️', '<b>Joins the meeting</b>: David joins the Feishu meeting, transcribes live and checks what it hears against the ERP\n<span class="dim">Wang says “Hengtuo still has 300 sets in stock” → checks the ERP: Hengtuo’s shipping note last week said 280 sets; points it out in the meeting</span>'] },
+      { t: '14:32', what: 'Minutes, with action items filed in the ERP', to: 'grp', who: 'bot', stamp: '14:32',
+        html: card('Minutes · PQ65 supply risk',
+`Decided:
+  1. Wang gets Hengtuo to release 150 sets from stock for the 12/31 wave today → T-20261209-5, due 12/11
+  2. Bring in a second source: Chen evaluates Dingsheng Magnetics samples by 12/16 → T-20261209-6
+  3. Don’t tell Yuanchuan about the 12/31 wave yet; revisit 12/12 → Zhao decides
+Action items are filed in the ERP and the receipts read back; I’ll follow up when they’re due.`, 'green') },
+      { t: '15:10', what: 'People hand it expert work', to: 'grp', who: 'chen', stamp: '15:10',
+        html: bubble('<span class="at">@David</span> can you draft the DFMEA for DM-C0450? Review is Thursday') },
+      { t: '15:11', what: 'Pulls the full dossier', to: 'back',
+        log: ['📦', '<b>Pulls the dossier</b> <code>/api/erp/ai/dossier?code=DM-C0450</code>\n3 drawings, 2 approval specs, 2 quality issues, 0 test records\n<span class="dim">The dossier states the gap: no test records for this part → occurrence (O) and detection (D) can’t be made up</span>'] },
+      { t: '15:26', what: 'DFMEA first draft', to: 'grp', who: 'bot', stamp: '15:26',
+        html: card('DFMEA draft · DM-C0450 resonant inductor',
+`· 28 failure modes; 5 with RPN ≥ 100: over-temperature, winding insulation breakdown, partial discharge, cracked core, cold solder joint on terminals
+· No test records for this part yet: O and D borrowed from DM-T2201 (same process), each marked “borrowed, replace with this part’s data”
+· Written to a Feishu doc and attached to the R&D gate in the ERP (required before DVT)
+Chen, please add the temperature-rise test report before Thursday’s review.`, 'warm') },
+      { t: '17:30', what: 'Briefs the boss', to: 'boss', who: 'bot', stamp: '17:30',
+        html: card('David · Dec 9 brief · for Zhao',
+`I pushed 11 things forward on my own today. These 3 need your call:
+  1. Do we warn Yuanchuan early about the 12/31 wave? (the meeting said revisit 12/12)
+  2. Sample fee for second source Dingsheng Magnetics, ¥3,600, needs your approval
+  3. Beian Storage reconciliation is off by ¥18,600: Ms. Sun traced it to two unit-price versions. Which price do we invoice at?`) },
+      { t: '17:41', what: 'The boss decides in one line', to: 'boss', who: 'zhao', stamp: '17:41',
+        html: bubble('1 as the meeting decided; 2 approved; 3 credit note, new price') },
+      { t: '17:41', what: 'The boss decides in one line', to: 'boss', who: 'bot',
+        html: bubble('<span class="ok">Got it</span>.\n② Sample fee written to the ERP as you said; receipt read back.\n③ Assigned to Ms. Sun as T-20261209-8: credit note and re-invoice at the new price, due 12/11.\nTomorrow at 8:30 I’ll send everyone their day as usual.') },
+    ],
+  },
+
+  day: {
+    title: 'Everyone’s day: assigning work, reporting, opening issues',
+    sub: EN_SUB,
+    staticLabel: ['08:30 → 17:30', 'one day'],
+    foot: 'Message formats come from the real templates in the code (coo/remind.py, coo/agent.py). Assignments and follow-ups only go by private message; it answers in a group only when asked there.',
+    cols: '1fr 1fr 1fr',
+    windows: [
+      { id: 'wang', av: 'bot', name: 'David', tag: 'Bot', meta: 'Private chat with Wang (purchasing)', me: 'wang' },
+      { id: 'grp', av: '<div class="av" style="background:#1f9d55">Q</div>', name: 'Quality · Donghu factory', tag: 'Group', group: true, meta: '8 people · Li, Qian, David…' },
+      { id: 'li', av: 'bot', name: 'David', tag: 'Bot', meta: 'Private chat with Li (quality)', me: 'li' },
+    ],
+    steps: [
+      { t: '08:30', what: 'Morning assignments · one private message each', to: 'wang', who: 'bot', stamp: '08:30',
+        html: card('David · Dec 9 · on your plate · Wang',
+`<div class="sec">▎Assigned to you (3)</div>  1. 🔴 PO-2612-014 Lifeng Wire, litz wire 2.5 mm²: was due 12/15; they said in the group it slips to 12/22, which hits the 12/26 DM-T2201 wave
+  2. 🔴 PO-2612-009 Hengtuo Magnetics PQ65, 1,200 sets: ordered 6 days ago, still no ship date
+  3. 🟡 PO-2612-020 Yongtai Insulation, insulation paper: order unconfirmed for 3 days
+<div class="sec">▎Waiting on your yes · AI suggestions (1)</div>  1. · T-20261209-2 Hengtuo is the only approved source for PQ65; suggest finding a second one
+<div class="hint">Reply “accept T-number” and I’ll write it to the ERP; “drop T-number” discards it.</div>`) },
+      { t: '08:30', what: 'Morning assignments · one private message each', to: 'li', who: 'bot', stamp: '08:30',
+        html: card('David · Dec 9 · on your plate · Li',
+`<div class="sec">▎Assigned to you (2)</div>  1. 🔴 QI-2612-004 Hengtuo core lot HT-2611-07 causing DM-T2201 hipot breakdowns: 600 sets still to quarantine, waiting on Hengtuo’s sintering records
+  2. 🟡 QI-2612-011 26AL01070 temperature jump in load test: NTC leads to re-check
+<div class="sec">▎Your department today (1)</div>  1. · When Lifeng’s litz wire arrives, add an insulation check at IQC (one reel was damaged last batch)`) },
+      { t: '09:12', what: 'A colleague replies; it logs the progress', to: 'wang', who: 'wang', stamp: '09:12',
+        html: bubble('Lifeng got back to me: 1,500 m ships 12/18, the rest arrives 12/22') },
+      { t: '09:12', what: 'A colleague replies; it logs the progress', to: 'wang', who: 'bot',
+        html: bubble('<span class="ok">Noted</span>. PO-2612-014: 1,500 m arrives 12/18, the rest 12/22.\nOn that basis the 12/26 wave has enough material; the 12/31 wave is still stuck on PQ65.\nLogged on matter T-20261128-1, quoting you word for word. I’ll change the date in the ERP once Lifeng confirms in writing.') },
+      { t: '09:13', what: 'Accepts an AI suggestion in one line', to: 'wang', who: 'wang',
+        html: bubble('accept T-20261209-2') },
+      { t: '09:13', what: 'Accepts an AI suggestion in one line', to: 'wang', who: 'bot',
+        html: card('Now a real task', 'T-20261209-2 Find a second source for PQ65\nOwner: Wang　Due: 12/16\nFiled in the ERP, receipt W-8F21', 'green') },
+      { t: '10:38', what: 'A problem shows up in the group', to: 'grp', who: 'qian', stamp: '10:38', html: photo() },
+      { t: '10:38', what: 'A problem shows up in the group', to: 'grp', who: 'qian',
+        html: bubble('Two more units broke down on hipot station 2 this morning, both with cores from lot HT-2611-07') },
+      { t: '10:39', what: '@-mentioned in a group, it answers there', to: 'grp', who: 'li',
+        html: bubble('<span class="at">@David</span> open an issue') },
+      { t: '10:40', what: '@-mentioned in a group, it answers there', to: 'grp', who: 'bot',
+        html: card('Opened quality issue QI-2612-015',
+`DM-T2201 hipot breakdown, 2 units (core lot HT-2611-07)
+· Photo and Qian’s message attached as evidence
+· Owner: Li
+· Linked to QI-2612-004: same core lot, 3rd time this week`, 'warm') },
+      { t: '10:40', what: 'Messages the owner privately', to: 'li', who: 'bot', stamp: '10:40',
+        html: bubble('I just opened QI-2612-015 in the quality group, and you’re the owner: two more hipot breakdowns on Donghu station 2, again with cores from lot HT-2611-07.\nI’ve linked it to QI-2612-004. I’d suggest putting the rest of that lot on hold today. Want me to tell Donghu?') },
+      { t: '10:52', what: 'A person decides; it carries it out', to: 'li', who: 'li', html: bubble('Yes, tell them. Hold it for now') },
+      { t: '10:52', what: 'A person decides; it carries it out', to: 'li', who: 'bot',
+        html: bubble('<span class="ok">Messaged Qian at the Donghu factory</span>: core lot HT-2611-07 is on hold from today until further notice.\nDelivered; the receipt is logged under QI-2612-015.') },
+      { t: '17:30', what: 'End-of-day follow-up · only what’s due', to: 'wang', who: 'bot', stamp: '17:30',
+        html: card('David · Dec 9 · before you leave',
+`Please share progress on the item below. If it isn’t done, just tell me where it stands; no need to change the date.
+  🔴 PO-2612-009 Hengtuo Magnetics PQ65, 1,200 sets: ordered 6 days ago, still no ship date`) },
+    ],
+  },
+
+  ops: {
+    title: 'It watches the line and fixes its own ERP',
+    sub: 'Demo Magnetics · Wed afternoon, Dec 9, 2026 · Mock chat UI, made-up data, translated from Chinese; the code change is one it really made',
+    staticLabel: ['14:05 → 14:33', 'detect → alert → fix the ERP → re-alert → confirmed on site'],
+    foot: 'Follows the code: live data stream dsh/ops_stream.py → alerts dsh/runtime/ops-stream.mjs → self-changes to the ERP dsh/erp_evolver.py (sandbox, safety gates, posted to the company group, auto-merge, health probe, rollback on failure).',
+    cols: '1.3fr 1fr',
+    windows: [
+      { id: 'main', av: '<div class="av" style="background:#0f766e">D</div>', name: 'Demo Magnetics · all hands', tag: 'Group', group: true, meta: '36 people · proactive alerts and ERP upgrade notices go here' },
+      { id: 'back', log: true, name: 'David · behind the scenes', meta: 'What it’s doing at the same moment' },
+    ],
+    steps: [
+      { t: '14:05', what: 'The live data stream spots something', to: 'back',
+        log: ['🔎', '<b>Live data stream</b>: Donghu FQC station, DM-T2201 today: 8 of 32 units failed (25%), 6 retested ≥3 times\n<span class="dim">ops_stream.scan → new fingerprint, never reported → hand it to David</span>'] },
+      { t: '14:06', what: 'Double-checks the raw records', to: 'back',
+        log: ['🧪', '<b>Double-check</b>: reads 41 raw test records\nDcr_7-8 (NTC) shows 4075 / 5723 kΩ and negative values; normal is about 98 kΩ\nDcr_2-3 shows 1400–2700 mΩ; normal is about 11 mΩ\n<span class="dim">Most units pass on retest → measurement contact problems are mixed in with real defects</span>'] },
+      { t: '14:07', what: 'Alerts the company group, @-mentions the owner', to: 'main', who: 'bot', stamp: '14:07',
+        html: card('Line alert · Donghu FQC retest storm',
+`<span class="at">@Li</span> DM-T2201 (22 kW) FQC this afternoon: 8 of 32 units tested failed (25%), 6 retested ≥3 times.
+Abnormal readings (serials starting 26AL), peaks:
+· Dcr_7-8 (NTC thermistor) up to 4075 / 5723 kΩ, a few negative; normal is about 98 kΩ. Looks like an open or cold-soldered NTC again, see QI-2612-011
+· Dcr_2-3 (coil DC resistance) up to 1400–2700 mΩ; normal is about 11 mΩ. Looks like poor probe / fixture contact
+Most units pass on retest, so “test contact” and “real defect” are mixed together and need separating first. Quality, please check: ① NTC solder joints on these units; ② FQC fixture / probe contact; ③ whether this shares a root cause with QI-2612-011.`, 'red') },
+      { t: '14:09', what: 'Its patrol has a blind spot → it patches it', to: 'back',
+        log: ['🛠️', '<b>Blind spot</b>: the quality patrol only reports “high failure rate” and can’t tell measurement anomalies apart, so they’d be treated as real defects\nEdits <code>backend/quality_patrol_api.py</code> in an isolated sandbox (+21 lines, adds one warning only)', `<div class="diff"><span class="f">backend/quality_patrol_api.py</span>
++ if fv &lt; 0 or ('Dcr' in str(k) and '7-8' in str(k) and fv &gt; 500):
++     meas_anom += 1
++ ...
++ if meas_anom:
++     F('warn', f"{label}: {meas_anom} FAILs have negative or
++       NTC-open readings; suspect probe/fixture contact.
++       Retest and check the fixture before scrapping", label)</div>`] },
+      { t: '14:10', what: 'Passes every safety gate', to: 'back',
+        log: ['🛡️', '<b>Sandbox gates</b>', `<div class="gates"><span>Only allowed directories</span><span>No auth, permissions or identity</span><span>No upgrade, release or runner code</span><span>No dropped tables, columns or data</span><span>No secrets files</span><span>Compiles cleanly</span></div><div class="dim" style="margin-top:6px">→ pushes a branch, opens PR #31 “[AI COO self-improvement] Data patrol recognises measurement-anomaly FAILs and points to fixture contact”</div>`] },
+      { t: '14:10', what: 'Posted to the company group for 5 minutes', to: 'main', who: 'bot', stamp: '14:10',
+        html: card('ERP self-improvement waiting to ship · #31',
+`- <b>Upgrade ID</b>: <code>UPG-20261209-3A7F2C</code>
+- <b>Change</b>: data patrol recognises measurement-anomaly FAILs and points to fixture contact
+- <b>Why</b>: most of today’s Donghu FQC FAILs are negative / NTC-open readings; the patrol only reports “high failure rate”, which would be misread as real defects
+- <b>Files changed</b>: <code>backend/quality_patrol_api.py</code>
+- <b>Isolation and impact</b>: adds one warning-level check; doesn’t change pass/fail or write any data (passed the sandbox safety gates and syntax check)
+
+⏱️ <b>Merges and ships automatically if nobody objects within 5 minutes</b> (a live health probe runs after deploy; it rolls back on its own if the probe fails).
+💬 To ship now, quote-reply “approve upgrade”; to pause, cancel or change it, quote-reply within 5 minutes.`, 'violet') },
+      { t: '14:15', what: 'No objection → merges and ships', to: 'main', who: 'bot', stamp: '14:15',
+        html: bubble('<div class="quote">Reply to David: ERP self-improvement waiting to ship · #31…</div>⏱️ 5 minutes in the company group with no objection: merged PR #31 (<code>7c41e9a2</code>) and started the production upgrade. Health-probe report in about 2 minutes.') },
+      { t: '14:17', what: 'Health probe after deploy', to: 'back',
+        log: ['🩺', '<b>Live health probe</b>: once the new version is live, requests the ERP API catalogue; it answers normally\n<span class="dim">If the probe fails: it commits a rollback on main by itself and explains in the company group</span>'] },
+      { t: '14:17', what: 'Health probe after deploy', to: 'main', who: 'bot',
+        html: bubble('<div class="quote">Reply to David: ERP self-improvement waiting to ship · #31…</div>✅ <b>ERP upgrade is live and passed the health probe</b> (ID <code>UPG-20261209-3A7F2C</code>, PR #31).') },
+      { t: '14:19', what: 'The new rule runs for the first time', to: 'back',
+        log: ['📈', '<b>New rule, first run</b>: 19 of 41 units failed at least once; those with abnormal readings are marked “suspect fixture contact, don’t scrap”'] },
+      { t: '14:20', what: 'Alerts again with the new rule', to: 'main', who: 'bot', stamp: '14:20',
+        html: card('FQC retest anomaly alert',
+`<span class="at">@Li</span> DM-T2201 FQC today: 19 of 41 units failed at least once, 12 retested ≥3 times; worst is 26AL01088, tested 12 times (9 FAILs before a PASS). Flipping between FAIL and PASS is a measurement anomaly under the patrol rule that just shipped: suspect fixture / probe contact.
+Quality and the Donghu floor, please check right away whether any of these FAIL units have already been released.`, 'red') },
+      { t: '14:32', what: 'Confirmed on site: it’s the fixture', to: 'main', who: 'li', stamp: '14:32',
+        html: bubble('Test fixture problem. Fixing it now; we’ll retest once it’s done') },
+      { t: '14:33', what: 'Logs it on an issue and sets a standing probe', to: 'main', who: 'bot',
+        html: bubble('Got it. Logged as QI-2612-016 “Donghu FQC fixture contact fault”, owner Li, quoting you word for word.\nI’ve set a standing probe that checks this fixture’s retest FAIL rate every 10 minutes after the fix and reports if it doesn’t come down.') },
+      { t: '14:33', what: 'Logs it on an issue and sets a standing probe', to: 'back',
+        log: ['📡', '<b>Registers a standing probe</b> <code>w_fqc_fixture_recheck</code>\nRead-only on test_records, every 10 minutes\n<span class="dim">Probe code can’t reach the network, start subprocesses or read environment variables</span>'] },
+    ],
+  },
+}
+
+const SCENES = LANG === 'en' ? SCENES_EN : SCENES_ZH
+const SCENE = SCENES[q.get('scene')] ? q.get('scene') : 'run'
+const S = SCENES[SCENE]
+const keep = (extra) => {
+  const p = new URLSearchParams(q)
+  for (const [k, v] of Object.entries(extra)) v == null ? p.delete(k) : p.set(k, v)
+  return '?' + p.toString()
+}
+document.getElementById('tabs').innerHTML =
+  Object.entries(UI.tabs).map(([k, t]) => `<a href="${keep({ scene: k })}" class="${k === SCENE ? 'on' : ''}">${t}</a>`).join('') +
+  `<a class="lang" href="${keep({ lang: LANG === 'en' ? null : 'en' })}">${UI.other}</a>`
+document.title = S.title + UI.suffix
 document.getElementById('title').textContent = S.title
 document.getElementById('sub').textContent = S.sub
 document.getElementById('foot').textContent = S.foot
@@ -320,7 +529,7 @@ const main = document.getElementById('main')
 main.style.gridTemplateColumns = S.cols
 for (const w of S.windows) {
   const av = w.log ? '<div class="av" style="background:#334155">⚙</div>' : (AV[w.av] || w.av)
-  const tag = w.tag ? `<span class="tag ${w.tag === '群' ? 'grp' : ''}">${w.tag}</span>` : ''
+  const tag = w.tag ? `<span class="tag ${w.group ? 'grp' : ''}">${w.tag}</span>` : ''
   main.insertAdjacentHTML('beforeend',
     `<section class="win ${w.log ? 'log' : ''}" id="w-${w.id}"><div class="whead">${av}<div><div class="name">${w.name} ${tag}</div><div class="meta">${w.meta}</div></div></div><div class="msgs" id="m-${w.id}"></div></section>`)
 }
@@ -341,7 +550,7 @@ function render(n, typing) {
       const mine = ME[s.to] === s.who
       box.insertAdjacentHTML('beforeend',
         `<div class="row ${mine ? 'me' : ''}">${AV[s.who]}<div><div class="who">${NAMES[s.who]}</div>` +
-        (isTyping ? '<div class="typing">大飞正在输入…</div>' : s.html) + '</div></div>')
+        (isTyping ? `<div class="typing">${UI.typing}</div>` : s.html) + '</div></div>')
     }
     last = s
   })

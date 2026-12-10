@@ -30,9 +30,9 @@ In the demo the answers are scripted; in a real deployment the model calls ERP t
 - `?scene=ops`:**盯产线、自己改 ERP**:全员群预警、沙盒里写改进、公示 5 分钟后上线、探活;
 - `?scene=day`:**每个人的一天**:早上私聊派活、回复记进展、群里看图开议题、收工前催办。
 
-加 `?static=1` 一次看全部。消息格式照代码里真实的模板写。
+加 `?static=1` 一次看全部，加 `lang=en` 看英文版。消息格式照代码里真实的模板写。
 
-Open <http://127.0.0.1:6001/feishu> to watch the AI COO run the company (default), watch the line and fix its own ERP (`?scene=ops`), or go through everyone's day (`?scene=day`).
+Open <http://127.0.0.1:6001/feishu> to watch the AI COO run the company (default), watch the line and fix its own ERP (`?scene=ops`), or go through everyone's day (`?scene=day`). Add `lang=en` for the English version (e.g. `/feishu?scene=day&lang=en`).
 
 ## 在线版 / Online
 

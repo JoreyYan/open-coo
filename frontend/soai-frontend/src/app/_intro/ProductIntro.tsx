@@ -5,7 +5,12 @@ import { SITE } from '@/lib/site'
 // 飞书场景页由假后端提供:线上是 open-coo-demo-api 的 /feishu,本机是 127.0.0.1:6001/feishu。
 const REPO = 'https://github.com/JoreyYan/open-coo'
 const API = (SITE.API_BASE_URL || '').replace(/\/+$/, '')
-const scene = (s?: string) => `${API}/feishu${s ? `?scene=${s}` : ''}`
+// 英文页链到英文版场景(?lang=en),动图也用 -en 那份;中文页保持原样。
+const scene = (lang: IntroLang, s?: string) => {
+  const q = [s && `scene=${s}`, lang === 'en' && 'lang=en'].filter(Boolean).join('&')
+  return `${API}/feishu${q ? `?${q}` : ''}`
+}
+const gif = (lang: IntroLang, name: string) => `/intro/feishu-${name}${lang === 'en' ? '-en' : ''}.gif`
 
 const FONT = { fontFamily: 'var(--font-inter), var(--font-noto-sc), system-ui, sans-serif' }
 
@@ -332,7 +337,7 @@ export default function ProductIntro({ lang = 'en' }: { lang?: IntroLang }) {
             open-coo
           </a>
           <nav className="flex items-center gap-1 text-sm text-zinc-600 md:gap-2">
-            <a href={scene()} className="hidden rounded-md px-3 py-1.5 hover:bg-zinc-100 sm:block">{c.nav.run}</a>
+            <a href={scene(lang)} className="hidden rounded-md px-3 py-1.5 hover:bg-zinc-100 sm:block">{c.nav.run}</a>
             <Link href="/erp" className="hidden rounded-md px-3 py-1.5 hover:bg-zinc-100 sm:block">{c.nav.erp}</Link>
             <a href={c.read.href} className="hidden rounded-md px-3 py-1.5 hover:bg-zinc-100 md:block">{c.nav.story}</a>
             {WEBSITE && (
@@ -366,7 +371,7 @@ export default function ProductIntro({ lang = 'en' }: { lang?: IntroLang }) {
             <p className="mt-3 text-sm text-zinc-400">{c.subSmall}</p>
             <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
               <a
-                href={scene()}
+                href={scene(lang)}
                 className="rounded-xl bg-indigo-600 px-6 py-3 text-base font-semibold text-white shadow-lg shadow-indigo-200 hover:bg-indigo-500"
               >
                 {c.cta.run}
@@ -390,7 +395,7 @@ export default function ProductIntro({ lang = 'en' }: { lang?: IntroLang }) {
           </div>
 
           <div className="mx-auto mt-14 max-w-5xl">
-            <Frame src="/intro/feishu-run.gif" alt={c.heroAlt} label={c.heroLabel} />
+            <Frame src={gif(lang, 'run')} alt={c.heroAlt} label={c.heroLabel} />
           </div>
         </div>
       </section>
@@ -420,7 +425,7 @@ export default function ProductIntro({ lang = 'en' }: { lang?: IntroLang }) {
           ))}
         </div>
         <div className="mt-8 text-center">
-          <a href={scene()} className="font-semibold text-indigo-600 hover:text-indigo-500">{c.runs.link}</a>
+          <a href={scene(lang)} className="font-semibold text-indigo-600 hover:text-indigo-500">{c.runs.link}</a>
         </div>
       </section>
 
@@ -471,11 +476,11 @@ export default function ProductIntro({ lang = 'en' }: { lang?: IntroLang }) {
                 ))}
               </ul>
             </div>
-            <a href={scene('ops')} className="mt-6 inline-block font-semibold text-indigo-600 hover:text-indigo-500">
+            <a href={scene(lang, 'ops')} className="mt-6 inline-block font-semibold text-indigo-600 hover:text-indigo-500">
               {c.up.link}
             </a>
           </div>
-          <Frame src="/intro/feishu-ops.gif" alt={c.up.alt} label={c.up.label} />
+          <Frame src={gif(lang, 'ops')} alt={c.up.alt} label={c.up.label} />
         </div>
       </section>
 
@@ -484,7 +489,7 @@ export default function ProductIntro({ lang = 'en' }: { lang?: IntroLang }) {
         <div className="mx-auto max-w-6xl px-5 py-20">
           <SectionTitle eyebrow={c.day.eyebrow} title={c.day.title} />
           <div className="grid items-center gap-10 md:grid-cols-2">
-            <Frame src="/intro/feishu-day.gif" alt={c.day.alt} label={c.day.label} />
+            <Frame src={gif(lang, 'day')} alt={c.day.alt} label={c.day.label} />
             <div>
               <div className="space-y-5">
                 {c.day.items.map((x) => (
@@ -494,7 +499,7 @@ export default function ProductIntro({ lang = 'en' }: { lang?: IntroLang }) {
                   </div>
                 ))}
               </div>
-              <a href={scene('day')} className="mt-6 inline-block font-semibold text-indigo-600 hover:text-indigo-500">
+              <a href={scene(lang, 'day')} className="mt-6 inline-block font-semibold text-indigo-600 hover:text-indigo-500">
                 {c.day.link}
               </a>
             </div>

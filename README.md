@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <b><a href="https://open-coo-demo.vercel.app">▶ Live demo</a></b> · <a href="https://open-coo-demo.vercel.app/feishu">Watch it run the company</a> · <a href="https://open-coo-demo.vercel.app/feishu?scene=ops">Watching the line</a> · <a href="https://open-coo-demo.vercel.app/feishu?scene=day">Everyone's day</a>
+  <b><a href="https://open-coo-demo.vercel.app">▶ Live demo</a></b> · <a href="https://open-coo-demo.vercel.app/feishu?lang=en">Watch it run the company</a> · <a href="https://open-coo-demo.vercel.app/feishu?scene=ops&lang=en">Watching the line</a> · <a href="https://open-coo-demo.vercel.app/feishu?scene=day&lang=en">Everyone's day</a>
 </p>
 
 <p align="center">
@@ -35,7 +35,7 @@
 ## It runs the company
 
 <p align="center">
-  <img src=".github/assets/feishu-run.gif" alt="The AI COO's hourly review finds a stuck item, it books a meeting, discusses in the group, files the minutes as ERP tasks, drafts a DFMEA and briefs the boss, who decides in one line" width="900">
+  <img src=".github/assets/feishu-run-en.gif" alt="The AI COO's hourly review finds a stuck item, it books a meeting, discusses in the group, files the minutes as ERP tasks, drafts a DFMEA and briefs the boss, who decides in one line" width="900">
 </p>
 
 The AI COO, "大飞 / David Zhang", sits in the company's Feishu (Lark) groups, meetings and DMs, and in a sidebar of the ERP. People report to it. A normal day:
@@ -51,7 +51,7 @@ The AI COO, "大飞 / David Zhang", sits in the company's Feishu (Lark) groups, 
 | **17:30** | It **briefs the boss**: 11 things it pushed today on its own, 3 that need a decision. |
 | **17:41** | The boss answers in one line. It carries out each decision and files the receipts. |
 
-The rules for the hourly review are in [`dsh/skills/coo-review`](dsh/skills/coo-review/SKILL.md); meetings in [`dsh/meetings.py`](dsh/meetings.py) and [`dsh/meeting_bot.py`](dsh/meeting_bot.py); the DFMEA dossier is `/api/erp/ai/dossier`. The picture is a mock-up with made-up data; [watch it play](https://open-coo-demo.vercel.app/feishu).
+The rules for the hourly review are in [`dsh/skills/coo-review`](dsh/skills/coo-review/SKILL.md); meetings in [`dsh/meetings.py`](dsh/meetings.py) and [`dsh/meeting_bot.py`](dsh/meeting_bot.py); the DFMEA dossier is `/api/erp/ai/dossier`. The picture is a mock-up with made-up data, its messages translated from Chinese; [watch it play](https://open-coo-demo.vercel.app/feishu?lang=en).
 
 ### Why it can: 90% of the company's context
 
@@ -67,7 +67,7 @@ The rules for the hourly review are in [`dsh/skills/coo-review`](dsh/skills/coo-
 ## It watches the line, and fixes its own ERP
 
 <p align="center">
-  <img src=".github/assets/feishu-ops.gif" alt="A production alert in the company group, then the AI proposes an ERP change, posts it for 5 minutes, merges it, health-checks it and re-alerts with the new rule" width="900">
+  <img src=".github/assets/feishu-ops-en.gif" alt="A production alert in the company group, then the AI proposes an ERP change, posts it for 5 minutes, merges it, health-checks it and re-alerts with the new rule" width="900">
 </p>
 
 A stream scanner (`dsh/ops_stream.py`) watches test stations, burn-in, partial discharge, inbound inspection and stock movements for things that should not happen. When something new shows up, the AI COO checks the raw records, then alerts the owner with serial numbers and peak values.
@@ -86,12 +86,12 @@ The fence it works inside, in `dsh/erp_evolver.py`:
 
 It can also register small "live watchers" of its own: read-only probes that cannot open network connections, spawn processes or read environment variables.
 
-[Watch this scene play](https://open-coo-demo.vercel.app/feishu?scene=ops) (made-up data).
+[Watch this scene play](https://open-coo-demo.vercel.app/feishu?scene=ops&lang=en) (made-up data).
 
 ## Everyone's day: dispatch, reports, issues
 
 <p align="center">
-  <img src=".github/assets/feishu-day.gif" alt="A day of the AI COO in Feishu: morning dispatch, progress replies, a quality issue opened from a group photo, the evening follow-up" width="900">
+  <img src=".github/assets/feishu-day-en.gif" alt="A day of the AI COO in Feishu: morning dispatch, progress replies, a quality issue opened from a group photo, the evening follow-up" width="900">
 </p>
 
 What the same day looks like from each person's side:
@@ -105,7 +105,7 @@ What the same day looks like from each person's side:
 | **10:52** | The owner says "stop using that batch". It tells the subcontractor and files the delivery receipt under the issue. |
 | **17:30** | Before the end of the day it DMs only what is overdue or due today, and asks for an update, not a new date. |
 
-The message formats come from the real templates in [`coo/remind.py`](coo/remind.py) and [`coo/agent.py`](coo/agent.py). The picture is a mock-up with made-up data; [watch it play here](https://open-coo-demo.vercel.app/feishu?scene=day).
+The message formats come from the real templates in [`coo/remind.py`](coo/remind.py) and [`coo/agent.py`](coo/agent.py). The picture is a mock-up with made-up data; [watch it play here](https://open-coo-demo.vercel.app/feishu?scene=day&lang=en).
 
 It does not make up numbers. **Facts come from the ERP, judgement comes from the model.** When it wants to change something in the ERP it prepares the write, a human confirms, and it reads back a receipt.
 
