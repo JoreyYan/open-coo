@@ -197,21 +197,29 @@ class TestGroupRiskTriage(unittest.TestCase):
                     'sender': {'id': 'ou_colleague', 'sender_type': 'user'},
                     'body': {'content': json.dumps({'text': '这个只有编码没有名称'})},
                 }
-                fake_resp = MagicMock()
-                fake_resp.json.return_value = {'code': 0, 'data': {'items': [msg], 'has_more': False}}
-                with patch.dict('os.environ', {'SOAI_DAVID_AUTONOMY': 'on'}), \
+                def fake_get(_url, headers=None, params=None, timeout=None):
+                    cid = (params or {}).get('container_id', 'oc_unknown')
+                    m = {**msg, 'message_id': f'om_{cid}', 'chat_id': cid}
+                    r = MagicMock()
+                    r.json.return_value = {'code': 0, 'data': {'items': [m], 'has_more': False}}
+                    return r
+
+                with patch.dict('os.environ', {'SOAI_DAVID_AUTONOMY': 'on', 'SOAI_UPGRADE_CHAT_ID': 'oc_upgrade_dedicated'}), \
                      patch.object(group_risk_triage.feishu, 'MAIN_CHAT_ID', 'oc_main_watch'), \
                      patch.object(tr, 'call', return_value={'groups': []}), \
                      patch('production.feishu._h', return_value={}), \
-                     patch('production.requests.get', return_value=fake_resp) as mock_get:
+                     patch('production.requests.get', side_effect=fake_get) as mock_get:
+                    self.assertEqual(erp_evolver.upgrade_chat_id(), 'oc_upgrade_dedicated')
                     tr.poll_waiting_groups()
 
-                self.assertEqual(mock_get.call_count, 1)
-                params = mock_get.call_args.kwargs['params']
-                self.assertEqual(params['container_id'], 'oc_main_watch')
-                # First boot ambient cursor looks back at most ~60s, never ancient history
-                self.assertLessEqual(params['end_time'] - params['start_time'], 65)
-                self.assertEqual(tr.db.execute('SELECT count(*) FROM inbox').fetchone()[0], 1)
+                self.assertEqual(mock_get.call_count, 2)
+                polled_chats = {c.kwargs['params']['container_id'] for c in mock_get.call_args_list}
+                self.assertEqual(polled_chats, {'oc_main_watch', 'oc_upgrade_dedicated'})
+                for call_item in mock_get.call_args_list:
+                    params = call_item.kwargs['params']
+                    # First boot ambient cursor looks back at most ~60s, never ancient history
+                    self.assertLessEqual(params['end_time'] - params['start_time'], 65)
+                self.assertEqual(tr.db.execute('SELECT count(*) FROM inbox').fetchone()[0], 2)
             finally:
                 tr.db.close()
 
@@ -312,6 +320,27 @@ class TestErpEvolverSafetyAndReplyFlow(unittest.TestCase):
                 check_db.close()
                 self.assertEqual(updated['state'], 'merged')
                 self.assertEqual(updated['merge_sha'], 'merged999')
+
+                # 5. Dedicated upgrade group (SOAI_UPGRADE_CHAT_ID) handles its own upgrade cards cleanly
+                db2 = erp_evolver._db_conn(state_dir)
+                with db2:
+                    db2.execute('''
+                        INSERT INTO erp_upgrades(upgrade_id,pr_number,pr_url,branch,head_sha,title,reason,impact_summary,files_json,chat_id,confirm_message_id,state,created_at,updated_at)
+                        VALUES('DF-DEDICATED-1',99,'https://github.com/example-owner/SOAI/pull/99','david/df-99','sha99','专群审批升级','切至专群','仅dsh','["dsh/ops_stream.py"]','oc_upgrade_room','om_upg_card_1','awaiting_reply',1.0,1.0)
+                    ''')
+                db2.close()
+                with patch.dict('os.environ', {'SOAI_UPGRADE_CHAT_ID': 'oc_upgrade_room'}):
+                    self.assertEqual(erp_evolver.upgrade_chat_id(), 'oc_upgrade_room')
+                    hold_upg_ev = {
+                        'sender': {'sender_type': 'user', 'sender_id': {'open_id': 'ou_1'}},
+                        'message': {'chat_id': 'oc_upgrade_room', 'chat_type': 'group', 'message_id': 'om_h_99',
+                                    'parent_id': 'om_upg_card_1', 'message_type': 'text', 'content': '{"text":"暂停"}'},
+                    }
+                    self.assertTrue(erp_evolver.handle_group_reply(transport, 'e5', hold_upg_ev, internal_user))
+                    chk2 = erp_evolver._db_conn(state_dir)
+                    st2 = chk2.execute("SELECT state FROM erp_upgrades WHERE upgrade_id='DF-DEDICATED-1'").fetchone()
+                    chk2.close()
+                    self.assertEqual(st2['state'], 'held')
 
     def test_five_minute_silence_auto_upgrade_and_human_interruption(self):
         self.assertEqual(erp_evolver.classify_upgrade_reply('暂停'), 'hold')
@@ -444,6 +473,7 @@ class TestErpEvolverSafetyAndReplyFlow(unittest.TestCase):
 
             tar_bytes, manifest = erp_evolver.build_dafei_release_tarball(repo_dir, head_sha)
             self.assertEqual(manifest['source_commit'], head_sha)
+            self.assertIn('packaged_at_ns', manifest)
             with tarfile.open(fileobj=io.BytesIO(tar_bytes), mode='r:gz') as tf:
                 names = set(tf.getnames())
                 self.assertIn('railway.json', names)
@@ -451,8 +481,11 @@ class TestErpEvolverSafetyAndReplyFlow(unittest.TestCase):
                 self.assertIn('coo/agent.py', names)
                 self.assertIn('dsh/worker.py', names)
                 self.assertNotIn('backend/app.py', names)
+                rel_info = tf.getmember('dsh/release.json')
+                self.assertGreater(rel_info.mtime, 1700000000)
                 rel_meta = json.loads(tf.extractfile('dsh/release.json').read().decode('utf-8'))
                 self.assertEqual(rel_meta['source_commit'], head_sha)
+                self.assertIn('packaged_at_ns', rel_meta)
 
         # 3. End-to-end self-deploy cutover confirmation & failed-build auto-rollback
         with tempfile.TemporaryDirectory() as tmp:
@@ -503,8 +536,9 @@ class TestErpEvolverSafetyAndReplyFlow(unittest.TestCase):
                 self.assertEqual(st_fail['state'], 'reverted')
                 self.assertIn('FAILED', st_fail['error'])
 
-            # Now simulate container cutover: new container boots with SOAI_RUNNING_COMMIT == 'new_self_sha_281'!
-            with patch.dict('os.environ', {'SOAI_RUNNING_COMMIT': 'new_self_sha_281'}), \
+            # Now simulate container cutover: new container boots with RAILWAY_DEPLOYMENT_ID == 'dep-ok-281'
+            # (verifies physical container cutover succeeds even if release.json were ever stale-cached!)
+            with patch.dict('os.environ', {'SOAI_RUNNING_COMMIT': 'stale_cached_sha', 'RAILWAY_DEPLOYMENT_ID': 'dep-ok-281'}), \
                  patch.object(erp_evolver, '_reply_in_thread', return_value='om_ack') as mock_ok_reply:
                 settled = erp_evolver.reconcile_self_upgrades(state_dir, transport=transport, now=490.0)
                 self.assertEqual(settled, 1)
@@ -513,6 +547,7 @@ class TestErpEvolverSafetyAndReplyFlow(unittest.TestCase):
                 chk.close()
                 self.assertEqual(st_final['state'], 'deployed')
                 self.assertIn('张大飞自主升级已上线并通过新容器启动自检', mock_ok_reply.call_args[0][1])
+                self.assertIn('new_self', mock_ok_reply.call_args[0][1])
 
 
 if __name__ == '__main__':

@@ -385,7 +385,7 @@ export async function apply(ctx,config) {
     'read_feishu_doc','get_feishu_doc_images','get_planning_summary','get_chat_members','search_messages','list_group_files','list_group_tables','get_test_data',
     'get_test_stations','get_test_summary','get_test_records','compare_test_stations','get_test_journey','list_loadtest_runs','get_loadtest_run','get_loadtest_samples',
     'get_customer_shipments','get_customer_shipment','get_sales_invoices','get_inventory',
-    'get_kingdee_material','get_kingdee_purchase_orders','get_kingdee_stock_movements','web_search','fetch_webpage',
+    'get_kingdee_material','get_kingdee_purchase_orders','get_kingdee_stock_movements','get_kingdee_sales_orders','audit_kingdee_anomalies','web_search','fetch_webpage',
     'read_group_attachment',
     'get_mail_status','list_mail','read_mail','read_mail_attachment','get_mail_delivery','list_mail_drafts','find_mail_attachments','prepare_mail_attachment','get_delivery_board',
     'erp_catalog','erp_get','supabase_tables','supabase_query','feishu_tables','feishu_records','feishu_docs'])
@@ -399,6 +399,7 @@ export async function apply(ctx,config) {
   // What the COO review may read (as the system); everything else it changes goes through its own tools.
   const reviewReadTools=new Set(['get_daily_facts','list_tasks','get_task_options','get_quality_issues','get_quality_issue',
     'get_planning_summary','get_inventory','get_kingdee_material','get_kingdee_purchase_orders','get_kingdee_stock_movements',
+    'get_kingdee_sales_orders','audit_kingdee_anomalies',
     'web_search','fetch_webpage',
     'get_technical_documents','get_product_dossier','search_messages',
     'read_group_attachment','list_group_files','list_group_tables','read_feishu_doc',
@@ -1099,7 +1100,7 @@ export async function apply(ctx,config) {
     })
     register({
       name:'propose_dafei_upgrade',
-      description:'在独立代码沙盒中直接修改张大飞自身源码与技能库（dsh/skills/**、dsh/runtime/*.mjs、dsh/*.py、coo/*.py；受保护守护内核与鉴权文件除外），自动跑通四道安全门禁（路径保护、禁破坏性语句与读密钥、Python/JS 语法校验、开源脱敏扫描），推送 GitHub PR，并在飞书主群发布《张大飞自身进化待升级》公示帖（公示满 5 分钟无异议自动合并且自动打包重部署 Railway soai-coo 服务、跨重启自检）。与内部同事私聊或群聊发现自身不足时可直接当场调用！',
+      description:'在独立代码沙盒中直接修改张大飞自身源码与技能库（dsh/skills/**、dsh/runtime/*.mjs、dsh/*.py、coo/*.py；受保护守护内核与鉴权文件除外），自动跑通四道安全门禁（路径保护、禁破坏性语句与读密钥、Python/JS 语法校验、开源脱敏扫描），推送 GitHub PR，并在飞书升级审批专群发布《张大飞自身进化待升级》公示帖（公示满 5 分钟无异议自动合并且自动打包重部署 Railway soai-coo 服务、跨重启自检；不在全员主群刷屏）。与内部同事私聊或群聊发现自身不足时可直接当场调用！',
       parameters:object({
         title:{type:'string',minLength:5,maxLength:120,description:'简明自身进化标题，如「补齐未挂发票出货单穿透查询与提示规则」'},
         reason:{type:'string',minLength:8,maxLength:1000,description:'在与同事对话或执行任务中暴露出的真实问题、不足及根因分析'},
@@ -1116,7 +1117,7 @@ export async function apply(ctx,config) {
     })
     register({
       name:'propose_erp_upgrade',
-      description:'在独立代码沙盒中拉取 david/* 分支修改 ERP、工位工具或协同代码（backend/、frontend/、tools/、docs/、coo/、dsh/），自动执行四道安全门禁，推送 GitHub PR，并在飞书主群发布升级公示帖（公示满 5 分钟无异议自动合并上线并探活自检，异常自动回滚）。与内部同事私聊或群聊核实清楚代码问题后可直接当场调用！',
+      description:'在独立代码沙盒中拉取 david/* 分支修改 ERP、工位工具或协同代码（backend/、frontend/、tools/、docs/、coo/、dsh/），自动执行四道安全门禁，推送 GitHub PR，并在飞书升级审批专群发布升级公示帖（公示满 5 分钟无异议自动合并上线并探活自检，异常自动回滚；不在全员主群刷屏）。与内部同事私聊或群聊核实清楚代码问题后可直接当场调用！',
       parameters:object({
         title:{type:'string',minLength:5,maxLength:120,description:'简明改进标题'},
         reason:{type:'string',minLength:8,maxLength:1000,description:'触发本次改造的真实业务问题与实测依据'},
@@ -1139,7 +1140,7 @@ export async function apply(ctx,config) {
     })
     if (config.davidAutonomy) register({
       name:'trigger_self_upgrade',
-      description:'在日常与任何同事飞书群聊/私聊交流过程中，一旦同事指出你的错误、误解、职责混淆、回复不好用、漏读字段/附件，或你自己发觉手头工具（coo/、dsh/）、技能提示词、分流规则或 ERP 接口存在不足（且不是靠一次性只读 save_tool 脚本就能彻底解决的）：先如实帮同事解答处理手头问题，同时立即调用本工具启动后台「张大飞自主反思与自我进化」任务！后台会自动审阅源码、生成修复 PR 并发到飞书主群公示 5 分钟自动升级上线。',
+      description:'在日常与任何同事飞书群聊/私聊交流过程中，一旦同事指出你的错误、误解、职责混淆、回复不好用、漏读字段/附件，或你自己发觉手头工具（coo/、dsh/）、技能提示词、分流规则或 ERP 接口存在不足（且不是靠一次性只读 save_tool 脚本就能彻底解决的）：先如实帮同事解答处理手头问题，同时立即调用本工具启动后台「张大飞自主反思与自我进化」任务！后台会自动审阅源码、生成修复 PR 并发到飞书升级审批专群公示 5 分钟自动升级上线。',
       parameters:object({
         title:{type:'string',minLength:6,maxLength:120,description:'要进化的能力或要修的不足，如「出货查询自动穿透展示未挂发票明细」'},
         target:{enum:['dafei','erp','auto'],description:'dafei=改张大飞自身工具/技能/路由，erp=改ERP后端/前端，auto=后台读源码判定'},
@@ -1174,7 +1175,7 @@ export async function apply(ctx,config) {
         self_evolve_queued:queued.queued,
         cooldown:queued.cooldown,
         note:queued.queued
-          ?'已启动后台自我进化线程，审阅源码并通过沙盒门禁后会自动在飞书主群发出《张大飞自身进化待升级》公示帖。'
+          ?'已启动后台自我进化线程，审阅源码并通过沙盒门禁后会自动在飞书升级审批专群发出《张大飞自身进化待升级》公示帖。'
           :'同一主题 30 分钟内已在后台排队或处理中，避免重复提交 PR。',
       }
     })

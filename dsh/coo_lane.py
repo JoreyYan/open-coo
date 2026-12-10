@@ -4,7 +4,8 @@ from business import coo_agent, identity
 
 # Must match reviewReadTools in runtime/plugin.mjs.
 READ_TOOLS = {'get_daily_facts', 'list_tasks', 'get_task_options', 'get_quality_issues', 'get_quality_issue',
-              'get_planning_summary', 'get_inventory', 'get_kingdee_material', 'get_kingdee_purchase_orders', 'get_kingdee_stock_movements',
+              'get_planning_summary', 'get_inventory', 'get_kingdee_material', 'get_kingdee_purchase_orders',
+              'get_kingdee_stock_movements', 'get_kingdee_sales_orders', 'audit_kingdee_anomalies',
               'web_search', 'fetch_webpage',
               'get_technical_documents', 'get_product_dossier', 'search_messages',
               'read_group_attachment', 'list_group_files', 'list_group_tables', 'read_feishu_doc',

@@ -23,6 +23,7 @@ READ_NAMES = frozenset({
     'get_daily_facts', 'list_tasks', 'get_task_options', 'get_quality_issues',
     'get_quality_issue', 'get_product_dossier', 'get_planning_summary',
     'get_inventory', 'get_kingdee_material', 'get_kingdee_purchase_orders', 'get_kingdee_stock_movements',
+    'get_kingdee_sales_orders', 'audit_kingdee_anomalies',
     'get_production_tests', 'get_subitem_application_options',
     'get_subitem_application', 'get_technical_documents', 'read_feishu_doc',
     'search_messages', 'list_group_files', 'get_chat_members',

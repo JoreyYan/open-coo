@@ -128,6 +128,7 @@ test('businessEnvironment compartmentalizes cloud MCP & GitHub tokens exclusivel
     PATH: '/usr/bin',
     COO_KEY: 'coo-k',
     SOAI_GITHUB_TOKEN: 'github_pat_secret',
+    SOAI_UPGRADE_CHAT_ID: 'oc_upgrade_room',
     SOAI_RAILWAY_TOKEN: 'railway_secret',
     SOAI_SUPABASE_PAT: 'sbp_secret',
     SOAI_VERCEL_TOKEN: 'vercel_secret',
@@ -136,6 +137,7 @@ test('businessEnvironment compartmentalizes cloud MCP & GitHub tokens exclusivel
   for (const op of ['execute', 'mail', 'business_mail', 'erp_write', 'routine']) {
     const env = businessEnvironment(prodConfig, { operation: op, action: 'status' }, fakeSource)
     assert.equal(env.SOAI_GITHUB_TOKEN, undefined, `SOAI_GITHUB_TOKEN leaked into ${op}`)
+    assert.equal(env.SOAI_UPGRADE_CHAT_ID, undefined, `SOAI_UPGRADE_CHAT_ID leaked into ${op}`)
     assert.equal(env.SOAI_RAILWAY_TOKEN, undefined, `SOAI_RAILWAY_TOKEN leaked into ${op}`)
     assert.equal(env.SOAI_SUPABASE_PAT, undefined, `SOAI_SUPABASE_PAT leaked into ${op}`)
     assert.equal(env.SOAI_VERCEL_TOKEN, undefined, `SOAI_VERCEL_TOKEN leaked into ${op}`)
@@ -144,6 +146,7 @@ test('businessEnvironment compartmentalizes cloud MCP & GitHub tokens exclusivel
   for (const op of ['erp_evolver', 'infra_mcp']) {
     const env = businessEnvironment(prodConfig, { operation: op }, fakeSource)
     assert.equal(env.SOAI_GITHUB_TOKEN, 'github_pat_secret')
+    assert.equal(env.SOAI_UPGRADE_CHAT_ID, 'oc_upgrade_room')
     assert.equal(env.SOAI_RAILWAY_TOKEN, 'railway_secret')
     assert.equal(env.SOAI_SUPABASE_PAT, 'sbp_secret')
     assert.equal(env.SOAI_VERCEL_TOKEN, 'vercel_secret')

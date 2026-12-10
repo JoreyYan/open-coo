@@ -21,7 +21,7 @@ export function erpReviseRunPrompt(input) {
   const toolName = isDafei ? 'propose_dafei_upgrade' : 'propose_erp_upgrade'
   return [
     `【${label}返工修订 · ${input.upgrade_id}（PR #${input.pr_number}）】`,
-    `同事「${input.speaker_name}」在飞书主群对你的升级公示帖提出了修改意见：`,
+    `同事「${input.speaker_name}」在飞书升级审批专群对你的升级公示帖提出了修改意见：`,
     JSON.stringify({
       upgrade_id: input.upgrade_id,
       target_scope: input.target_scope ?? 'erp',
@@ -33,7 +33,7 @@ export function erpReviseRunPrompt(input) {
     '',
     '请立即执行：',
     '1. 先用 `inspect_erp_code` 读取相关文件的最新源码；',
-    `2. 按同事意见重新组织完整修改，调用 \`${toolName}\` 并传入原 \`upgrade_id="${input.upgrade_id}"\` 更新分支与 PR，系统会自动在飞书主群发出新版升级公示帖（5 分钟无异议自动合并上线）。`,
+    `2. 按同事意见重新组织完整修改，调用 \`${toolName}\` 并传入原 \`upgrade_id="${input.upgrade_id}"\` 更新分支与 PR，系统会自动在飞书升级审批专群发出新版升级公示帖（5 分钟无异议自动合并上线；切勿往全员主群另发升级审批消息）。`,
   ].join('\n')
 }
 
@@ -86,6 +86,6 @@ export function selfEvolveRunPrompt(input) {
     '   - **优先进化张大飞自身（`dsh/**`、`coo/**`）**：包括但不限于 ① 订单/采购/出货/发票(未挂INV)/库存/金蝶对账工具口径与字段增强（`coo/data_tools.py`、`coo/agent.py`）；② 飞书文档/电子表格/多维表格与图片附件解析（`coo/group_tables.py`、`coo/group_attachment.py`、`dsh/doc_tools.py`）；③ 群聊接话、意图分流、用通俗人话沟通的技能准则（`dsh/group_routing.py`、`dsh/runtime/dual-track.mjs`、`dsh/skills/**/SKILL.md`）；④ 邮件处理、任务派工督办与统筹策略（`dsh/business_mail.py`、`dsh/mail_tools.py`、`dsh/runtime/coo-review.mjs`）——修改后调用 **`propose_dafei_upgrade`** 提交自身进化 PR（若设置了 `gap_id`，一并传入 `gap_id`）。',
     '   - 若问题确属 ERP 前后端或工位客户端（缺接口、页面逻辑 bug、采集脚本缺陷）：修改 `backend/**`、`frontend/**` 或 `tools/**`，调用 **`propose_erp_upgrade`**（若需张大飞自身工具与 ERP 同步配合，可在 `propose_dafei_upgrade` 中同时修改两端）。',
     '   - 切勿在 `.py` / `.mjs` 源码中硬编码任何私有飞书群/表 ID 或具体同事真名（配置走 `dsh_config`，通用业务规则写进 `dsh/skills/**`）。',
-    '3. **防重复与闭环**：动手前先调 `list_erp_upgrades` 看近期是否已有同题 PR 在公示或已合入，避免对同一小点反复提单。`propose_dafei_upgrade` / `propose_erp_upgrade` 通过沙盒语法与脱敏门禁后会自动向飞书主群发公示卡（5 分钟无异议自动合入，张大飞自身改动自动打包重部署 `soai-coo` 并跨重启自检）。提单成功后，若有 `gap_id`，调用 `resolve_capability_gap` 注明 PR 编号完成闭环；若核实无需改代码，用 `coo_record_decision` 记录原因即可。',
+    '3. **防重复与闭环**：动手前先调 `list_erp_upgrades` 看近期是否已有同题 PR 在公示或已合入，避免对同一小点反复提单。`propose_dafei_upgrade` / `propose_erp_upgrade` 通过沙盒语法与脱敏门禁后会自动向飞书升级审批专群（大飞自动升级群）发公示卡（5 分钟无异议自动合入，张大飞自身改动自动打包重部署 `soai-coo` 并跨重启自检；严禁再用 `communicate_feishu` 往全员主群发升级审批帖）。提单成功后，若有 `gap_id`，调用 `resolve_capability_gap` 注明 PR 编号完成闭环；若核实无需改代码，用 `coo_record_decision` 记录原因即可。',
   ].join('\n')
 }

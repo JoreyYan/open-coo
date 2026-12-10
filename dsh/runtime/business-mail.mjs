@@ -11,6 +11,7 @@ export const BUSINESS_MAIL_READ_TOOLS=new Set(['get_soai_mail_status','list_soai
   'list_soai_mail_drafts','get_soai_mail_delivery','find_soai_mail_attachments','prepare_soai_mail_attachment'])
 export const BUSINESS_MAIL_FACT_TOOLS=new Set(['get_daily_facts','list_tasks','get_task_options','get_quality_issues',
   'get_quality_issue','get_planning_summary','get_inventory','get_kingdee_material','get_kingdee_purchase_orders','get_kingdee_stock_movements',
+  'get_kingdee_sales_orders','audit_kingdee_anomalies',
   'get_technical_documents','get_product_dossier',
   'search_messages','erp_catalog','erp_get','supabase_tables','supabase_query','feishu_tables','feishu_records'])
 export const BUSINESS_MAIL_ALLOWED_TOOLS=new Set([...BUSINESS_MAIL_TOOLS,...BUSINESS_MAIL_FACT_TOOLS])

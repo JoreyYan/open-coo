@@ -43,7 +43,7 @@ export function businessEnvironment(config,request,source=process.env) {
       env.COO_SOAI_MAILBOX_JSON=source.COO_SOAI_MAILBOX_JSON
     }
     if (['erp_evolver','infra_mcp'].includes(request.operation)) {
-      for (const key of ['SOAI_GITHUB_TOKEN','GITHUB_TOKEN','SOAI_GITHUB_REPO','SOAI_UPGRADE_PROBE_DELAY_SEC','SOAI_ERP_AUTO_MERGE_SEC',
+      for (const key of ['SOAI_GITHUB_TOKEN','GITHUB_TOKEN','SOAI_GITHUB_REPO','SOAI_UPGRADE_CHAT_ID','SOAI_UPGRADE_PROBE_DELAY_SEC','SOAI_ERP_AUTO_MERGE_SEC',
         'SOAI_RAILWAY_TOKEN','SOAI_RAILWAY_PROJECT_ID','SOAI_RAILWAY_ENV_ID',
         'SOAI_SUPABASE_PAT','SOAI_SUPABASE_PROJECT_REF',
         'SOAI_VERCEL_TOKEN','SOAI_VERCEL_PROJECT_ID','SOAI_VERCEL_TEAM_ID']) {

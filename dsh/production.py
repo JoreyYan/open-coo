@@ -1089,8 +1089,13 @@ class Transport:
         ambient_on=autonomy_enabled() and os.getenv('SOAI_AMBIENT_GROUP_POLL','on').strip().lower() not in ('off','false','0')
         if ambient_on:
             from group_risk_triage import allowed_chats
+            from erp_evolver import upgrade_chat_id
             now_ms=int(time.time()*1000)
-            for chat_id in sorted(allowed_chats()):
+            watched_chats=set(allowed_chats())
+            upg_chat=upgrade_chat_id()
+            if upg_chat:
+                watched_chats.add(upg_chat)
+            for chat_id in sorted(watched_chats):
                 if chat_id and chat_id not in seen:
                     groups.append({'chat_id':chat_id,'since_ms':now_ms,'ambient_only':True})
                     seen.add(chat_id)

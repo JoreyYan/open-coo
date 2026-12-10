@@ -130,6 +130,50 @@ TOOLS = [
             ],
         },
     },
+    {
+        'name': 'get_kingdee_sales_orders',
+        'description': (
+            '查询金蝶云·星空实时销售订单（XSDD-*，sm_salorder），含正式 8 位成品料号与 YF* 研发样品销售订单、'
+            '备注中的客户 PO 订单号、订购数量、承诺交期，并自动联查 SOAI 同步映射表（kd_sales_order_line）与产品主档（md_product）判断每行是否已同步至 SOAI 客户订单。'
+            '可按 bill_no（XSDD-* 或客户 PO 号）、material_code（8位金蝶号、YF* 或 ZB-*）、customer、keyword、unsynced_only 过滤。'
+            '客户名称与含税单价/金额仅对采购/财务/管理员返回。'
+        ),
+        'input_schema': {
+            'type': 'object',
+            'properties': {
+                'bill_no': {'type': 'string', 'minLength': 2, 'maxLength': 100,
+                            'description': '金蝶销售订单号 XSDD-* 或备注中的客户 PO 订单号（如 0300065971、0400002490）'},
+                'material_code': {'type': 'string', 'minLength': 1, 'maxLength': 100,
+                                  'description': '8位金蝶料号、YF* 研发料号或 ZB-* 编码'},
+                'customer': {'type': 'string', 'minLength': 1, 'maxLength': 100,
+                             'description': '客户名称关键词（仅具备财务/管理员权限时匹配客户名）'},
+                'keyword': {'type': 'string', 'minLength': 1, 'maxLength': 100,
+                            'description': '物料名称、规格或备注关键词'},
+                'open_only': {'type': 'boolean', 'description': '默认 false（返回全部销售订单行）；true 仅看已审核且未关闭行'},
+                'unsynced_only': {'type': 'boolean', 'description': '默认 false；true 仅返回尚未关联/同步进 SOAI 客户订单的行'},
+                'days': {'type': 'integer', 'minimum': 1, 'maximum': 730,
+                         'description': '往回查询的业务日期天数，默认 365'},
+            },
+        },
+    },
+    {
+        'name': 'audit_kingdee_anomalies',
+        'description': (
+            '对金蝶云·星空与 SOAI ERP 进行跨系统全量只读对账与异常体检，一次扫描五大板块：'
+            '① 物料主档同步缺口（金蝶 bd_material 已启用但未进 SOAI md_material 的 8 位料号、YF 研发料号、未绑 ZB 料号）；'
+            '② 销售订单同步阻塞与差异（XSDD 备注漏填客户 PO 号、SOAI 产品未绑金蝶 8 位料号、客户名未匹配、两边数量不一致、YF 研发单）；'
+            '③ 采购订单异常（CGDD 真实交期逾期 vs 录单默认当天伪交期、已收料未入库差额、未审核挂起）；'
+            '④ 收料 IQC 与入库滞留（CGSL 超 48h 待检积压、检验合格未下推 CGRK 入库、判退未清）；'
+            '⑤ 销售出库关联异常（XSCK 手工直建未关联源销售订单号导致无法自动核销）。'
+        ),
+        'input_schema': {
+            'type': 'object',
+            'properties': {
+                'days': {'type': 'integer', 'minimum': 7, 'maximum': 730,
+                         'description': '采购与收发存单据往回核查天数，默认 180'},
+            },
+        },
+    },
 ]
 NAMES = {t['name'] for t in TOOLS}
 
@@ -866,6 +910,458 @@ def _get_stock_movements(args, financial):
     }
 
 
+def _extract_customer_po(comment):
+    m = re.search(r'(?<!\d)(\d{8,12})(?!\d)', str(comment or ''))
+    return m.group(1) if m else ''
+
+
+def _norm_company_name(s):
+    return re.sub(r'[\s.,，。()（）]', '', str(s or '')).lower()
+
+
+def _txt_field(v):
+    if isinstance(v, list):
+        return ','.join(_txt_field(x) for x in v)
+    if isinstance(v, dict):
+        return str(v.get('text') or v.get('name') or v.get('value') or '')
+    return '' if v is None else str(v)
+
+
+def _load_soai_order_sync_context():
+    """Load SOAI products, customers, kd_sales_order_line links, and active SOAI customer orders."""
+    products, customers, links, soai_orders = [], [], [], []
+    if not store.ok():
+        return {'products': products, 'customers': customers, 'links': links, 'soai_orders': soai_orders}
+    try:
+        products = store.select('md_product', {
+            'select': 'id,part_no,name,customer_part_no,kingdee_code,active,disabled',
+            'limit': '2000',
+        }) or []
+    except Exception:
+        products = []
+    try:
+        customers = store.select('md_customer', {
+            'select': 'id,full_name,name_en,short_name,active,disabled',
+            'limit': '2000',
+        }) or []
+    except Exception:
+        customers = []
+    try:
+        links = store.select('kd_sales_order_line', {
+            'select': 'entry_id,billno,seq,customer_po,kingdee_code,qty,soai_order_record_id,synced_at',
+            'limit': '5000',
+        }) or []
+    except Exception:
+        links = []
+    try:
+        order_table_id = ''
+        sample_rids = [str(l.get('soai_order_record_id') or '').strip() for l in links if l.get('soai_order_record_id')]
+        if sample_rids:
+            probe = store.select('erp_record', {
+                'select': 'table_id',
+                'record_id': f'eq.{sample_rids[0]}',
+                'limit': '1',
+            }) or []
+            if probe:
+                order_table_id = str(probe[0].get('table_id') or '').strip()
+        if order_table_id:
+            soai_orders = store.select('erp_record', {
+                'select': 'record_id,fields',
+                'table_id': f'eq.{order_table_id}',
+                'deleted_at': 'is.null',
+                'limit': '5000',
+            }) or []
+    except Exception:
+        soai_orders = []
+    return {'products': products, 'customers': customers, 'links': links, 'soai_orders': soai_orders}
+
+
+def _get_sales_orders(args, financial):
+    bill_kw = (args.get('bill_no') or '').strip()
+    mat_arg = (args.get('material_code') or '').strip()
+    cust_kw = (args.get('customer') or '').strip()
+    keyword = (args.get('keyword') or '').strip()
+    open_only = bool(args.get('open_only', False))
+    unsynced_only = bool(args.get('unsynced_only', False))
+    days = int(args.get('days') or 365)
+    min_date = (_today_cn() - timedelta(days=days)).isoformat()
+
+    index = _load_material_index()
+    resolved = _resolve_material_targets(mat_arg, index) if mat_arg else None
+    sync_ctx = _load_soai_order_sync_context()
+    link_by_entry = {str(l.get('entry_id') or ''): l for l in sync_ctx['links']}
+    prod_by_kd = {}
+    for p in sync_ctx['products']:
+        kc = _zh(p.get('kingdee_code'))
+        if kc and p.get('active') is not False and not p.get('disabled'):
+            prod_by_kd.setdefault(kc, []).append(p)
+
+    bills = _fetch_all_pages('/kapi/v2/sm/sm_salorder/query', {})
+    lines = []
+    for h in bills:
+        billno = _zh(h.get('billno'))
+        billstatus = _zh(h.get('billstatus'))
+        biz_date = _date_str(h.get('bizdate') or h.get('biztime') or h.get('createtime'))
+        if biz_date and biz_date < min_date:
+            continue
+        comment = _zh(h.get('comment'))
+        cpo = _extract_customer_po(comment)
+        cust_name = _zh(h.get('customer_name'))
+        bill_closed = _closed_flag(h.get('closestatus'))
+        if cust_kw:
+            if not financial or not _matches_keyword(cust_kw, cust_name):
+                continue
+        if bill_kw and not _matches_keyword(bill_kw, billno, cpo, comment):
+            continue
+        if open_only and (billstatus != 'C' or bill_closed):
+            continue
+
+        for e in h.get('billentry') or []:
+            entry_id = str(e.get('id') or '')
+            m_code = _zh(e.get('material_masterid_number')) or _zh(e.get('material_number'))
+            if not m_code and e.get('material_id'):
+                m_code = index['by_master_id'].get(_zh(e.get('material_id')), '')
+            mat_info = index['by_number'].get(m_code) or {}
+            m_name = _zh(e.get('material_name')) or mat_info.get('name', '')
+            modelnum = mat_info.get('modelnum', '')
+
+            if mat_arg:
+                exact_match = m_code.casefold() == mat_arg.casefold()
+                resolved_match = bool(resolved and resolved['kingdee_codes'] and m_code in resolved['kingdee_codes'])
+                if not (exact_match or resolved_match):
+                    continue
+            if keyword and not _matches_keyword(keyword, m_code, m_name, modelnum, comment, cpo):
+                continue
+
+            row_closed = bill_closed or _closed_flag(e.get('rowclosestatus')) or _closed_flag(e.get('rowterminatestatus'))
+            if open_only and row_closed:
+                continue
+
+            link = link_by_entry.get(entry_id)
+            soai_prods = prod_by_kd.get(m_code) or []
+            soai_synced = bool(link and link.get('soai_order_record_id'))
+            if unsynced_only and soai_synced:
+                continue
+
+            rec = {
+                'billno': billno,
+                'seq': e.get('seq'),
+                'entry_id': entry_id or None,
+                'bill_status': billstatus,
+                'biz_date': biz_date or None,
+                'customer_po': cpo or None,
+                'comment': comment or None,
+                'kingdee_code': m_code or None,
+                'is_rd_sample_code': bool(m_code and not _KD8_RE.match(m_code)),
+                'material_name': m_name,
+                'modelnum': modelnum or None,
+                'soai_part_nos': [p.get('part_no') for p in soai_prods if p.get('part_no')],
+                'qty': _num(e.get('qty')),
+                'deliver_date': _date_str(e.get('deliverydate') or e.get('deliverdate')) or None,
+                'closed': row_closed,
+                'soai_synced': soai_synced,
+                'soai_order_record_id': (link or {}).get('soai_order_record_id'),
+            }
+            if financial:
+                rec['customer_name'] = cust_name or None
+                rec['financial'] = {
+                    'currency': _zh(h.get('currency_name')) or 'CNY',
+                    'price_and_tax': _num(e.get('priceandtax')),
+                    'amount_and_tax': _num(e.get('amountandtax')) or round(_num(e.get('qty')) * _num(e.get('priceandtax')), 2),
+                }
+            lines.append(rec)
+
+    lines.sort(key=lambda r: (r['biz_date'] or '', r['billno'], r['seq'] or 0), reverse=True)
+    return {
+        'success': True,
+        'source': 'kingdee_sm_salorder',
+        'financial_fields_included': bool(financial),
+        'summary': {
+            'matched_lines': len(lines),
+            'soai_synced_lines': sum(1 for r in lines if r['soai_synced']),
+            'unsynced_lines': sum(1 for r in lines if not r['soai_synced']),
+            'rd_sample_lines': sum(1 for r in lines if r['is_rd_sample_code']),
+            'total_qty': round(sum(r['qty'] for r in lines), 4),
+        },
+        'truncated': len(lines) > 150,
+        'lines': lines[:150],
+        'note': (
+            '金蝶 XSDD 销售订单实时数据（含 8 位正式成品与 YF* 研发样品订单），并已对照 SOAI kd_sales_order_line 标注同步状态。'
+            + ('' if financial else '客户名与含税单价已按当前身份权限自动脱敏隐藏。')
+        ),
+    }
+
+
+def _audit_anomalies(args, financial):
+    days = int((args or {}).get('days') or 180)
+    today = _today_cn()
+    today_s = today.isoformat()
+    start_date = (today - timedelta(days=days)).isoformat()
+    end_date = (today + timedelta(days=60)).isoformat()
+
+    index = _load_material_index()
+    kd_mats = index['by_number']
+    md_mats = index['md_by_code']
+    kd_to_zb = index['kd_to_zb']
+
+    # 1. Material sync & mapping anomalies
+    missing_8digit_in_md = []
+    rd_yf_materials = []
+    disabled_mismatch = []
+    unmapped_raw_to_zb = []
+    for code, m in sorted(kd_mats.items()):
+        enabled = bool(m.get('enabled', True))
+        if _KD8_RE.match(code):
+            if code not in md_mats:
+                if enabled:
+                    missing_8digit_in_md.append({
+                        'kingdee_code': code, 'name': m.get('name'), 'modelnum': m.get('modelnum'), 'unit': m.get('unit'),
+                    })
+            else:
+                erp_dis = bool(md_mats[code].get('erp_disabled'))
+                if (not enabled) != erp_dis:
+                    disabled_mismatch.append({'kingdee_code': code, 'name': m.get('name'), 'kingdee_enabled': enabled, 'soai_disabled': erp_dis})
+            if enabled and not code.startswith('50') and not kd_to_zb.get(code):
+                unmapped_raw_to_zb.append({'kingdee_code': code, 'name': m.get('name'), 'modelnum': m.get('modelnum')})
+        elif enabled:
+            rd_yf_materials.append({'kingdee_code': code, 'name': m.get('name'), 'modelnum': m.get('modelnum'), 'unit': m.get('unit')})
+
+    # 2. Sales order sync blockers & mismatches
+    sync_ctx = _load_soai_order_sync_context()
+    prod_by_id, prod_by_kd = {}, {}
+    for p in sync_ctx['products']:
+        if p.get('active') is False or p.get('disabled'):
+            continue
+        kc = _zh(p.get('kingdee_code'))
+        if _KD8_RE.match(kc):
+            prod_by_id[p['id']] = kc
+            prod_by_kd.setdefault(kc, []).append(p)
+    cust_by_norm = {}
+    for c in sync_ctx['customers']:
+        if c.get('active') is False or c.get('disabled'):
+            continue
+        for fn in ('full_name', 'name_en', 'short_name'):
+            if c.get(fn):
+                cust_by_norm.setdefault(_norm_company_name(c[fn]), set()).add(c['id'])
+    linked_entries = {str(l.get('entry_id') or ''): l.get('soai_order_record_id') for l in sync_ctx['links']}
+
+    soai_po_index = {}
+    soai_unmapped_po = set()
+    for r in sync_ctx['soai_orders']:
+        f = r.get('fields') or {}
+        po_k = str(_txt_field(f.get('订单号码')) or '').strip().lstrip('0')
+        if not po_k:
+            continue
+        pids = [x for x in (f.get('产品') or []) if isinstance(x, str)]
+        kc = prod_by_id.get(pids[0]) if pids else None
+        if kc:
+            soai_po_index.setdefault((po_k, kc), []).append(_num(_txt_field(f.get('下单数量（QTY）'))))
+        else:
+            soai_unmapped_po.add(po_k)
+
+    so_bills = _fetch_all_pages('/kapi/v2/sm/sm_salorder/query', {})
+    so_missing_cpo, so_product_unmapped, so_customer_unmatched, so_rd_yf, so_unreviewed = [], [], [], [], []
+    kd_po_groups = {}
+    for h in so_bills:
+        bno = _zh(h.get('billno'))
+        bst = _zh(h.get('billstatus'))
+        bdt = _date_str(h.get('bizdate') or h.get('createtime'))
+        cpo = _extract_customer_po(_zh(h.get('comment')))
+        cust = _zh(h.get('customer_name'))
+        if bst != 'C':
+            if not _closed_flag(h.get('closestatus')):
+                so_unreviewed.append({'billno': bno, 'bill_status': bst, 'biz_date': bdt})
+            continue
+        for e in h.get('billentry') or []:
+            if _closed_flag(e.get('rowclosestatus')) or _closed_flag(e.get('rowterminatestatus')):
+                continue
+            eid = str(e.get('id') or '')
+            code = _zh(e.get('material_masterid_number')) or _zh(e.get('material_number'))
+            qty = _num(e.get('qty'))
+            m_name = _zh(e.get('material_name')) or (kd_mats.get(code) or {}).get('name', '')
+            row_brief = {
+                'billno': bno, 'seq': e.get('seq'), 'biz_date': bdt,
+                'kingdee_code': code, 'material_name': m_name, 'qty': qty,
+                'customer_po': cpo or None,
+                **({'customer_name': cust} if financial else {}),
+            }
+            if not cpo:
+                so_missing_cpo.append(row_brief)
+                continue
+            if not _KD8_RE.match(code):
+                so_rd_yf.append(row_brief)
+                continue
+            po_k = cpo.lstrip('0')
+            g = kd_po_groups.setdefault((po_k, code), {'customer_po': cpo, 'kingdee_code': code, 'kingdee_qty': 0.0, 'billnos': set()})
+            g['kingdee_qty'] = round(g['kingdee_qty'] + qty, 4)
+            g['billnos'].add(bno)
+            if soai_po_index.get((po_k, code)) or linked_entries.get(eid):
+                continue
+            if po_k in soai_unmapped_po:
+                so_product_unmapped.append({**row_brief, 'reason': 'SOAI已有该客户订单号，但对应产品未填金蝶8位料号'})
+                continue
+            prods = prod_by_kd.get(code) or []
+            if len(prods) != 1:
+                so_product_unmapped.append({**row_brief, 'reason': 'SOAI md_product 未绑定该金蝶料号' if not prods else '绑定了多个SOAI产品'})
+                continue
+            cids = cust_by_norm.get(_norm_company_name(cust)) or set()
+            if len(cids) != 1:
+                so_customer_unmatched.append({**row_brief, 'reason': '客户名称在SOAI md_customer未唯一匹配'})
+
+    so_qty_mismatch = []
+    for (po_k, code), g in sorted(kd_po_groups.items()):
+        if (po_k, code) in soai_po_index:
+            s_qty = round(sum(soai_po_index[(po_k, code)]), 4)
+            if abs(s_qty - g['kingdee_qty']) > 1e-6:
+                so_qty_mismatch.append({
+                    'customer_po': g['customer_po'], 'kingdee_code': code,
+                    'kingdee_qty': g['kingdee_qty'], 'soai_qty': s_qty,
+                    'billnos': sorted(g['billnos']),
+                })
+
+    # 3. Purchase orders (CGDD)
+    po_bills = _fetch_all_pages('/kapi/v2/pm/pm_purorderbill/getList', {'start_biztime': start_date, 'end_biztime': end_date})
+    po_real_overdue, po_default_due, po_rec_not_in, po_unreviewed = [], [], [], []
+    for bill in po_bills:
+        bno = _zh(bill.get('billno'))
+        bst = _zh(bill.get('billstatus'))
+        bdt = _date_str(bill.get('biztime'))
+        sup = _zh(bill.get('supplier_name'))
+        b_closed = _closed_flag(bill.get('closestatus'))
+        if bst != 'C':
+            if not b_closed:
+                po_unreviewed.append({'billno': bno, 'bill_status': bst, 'biz_date': bdt, 'supplier_name': sup})
+            continue
+        if b_closed:
+            continue
+        for entry in bill.get('billentry') or []:
+            if _closed_flag(entry.get('rowclosestatus')) or _closed_flag(entry.get('rowterminatestatus')):
+                continue
+            mc = _zh(entry.get('material_number')) or index['by_master_id'].get(_zh(entry.get('material_id')), '')
+            mn = _zh(entry.get('material_name')) or (kd_mats.get(mc) or {}).get('name', '')
+            qty = _num(entry.get('qty'))
+            rec_q = _num(entry.get('receiveqty'))
+            inv_q = _num(entry.get('invqty'))
+            uninv = _num(entry.get('uninvqty')) if entry.get('uninvqty') not in (None, '') else max(0.0, round(qty - inv_q, 6))
+            unrec = _num(entry.get('unreceiveqty')) if entry.get('unreceiveqty') not in (None, '') else max(0.0, round(qty - rec_q, 6))
+            if uninv <= 1e-6 and unrec <= 1e-6:
+                continue
+            ddt = _date_str(entry.get('deliverdate'))
+            brief = {
+                'billno': bno, 'supplier_name': sup, 'material_code': mc, 'material_name': mn,
+                'ordered_qty': qty, 'received_qty': rec_q, 'in_stock_qty': inv_q,
+                'biz_date': bdt, 'deliver_date': ddt or None,
+            }
+            if rec_q - inv_q > 1e-6:
+                po_rec_not_in.append({**brief, 'gap_qty': round(rec_q - inv_q, 4)})
+            if ddt and ddt < today_s:
+                if ddt == bdt:
+                    po_default_due.append(brief)
+                else:
+                    po_real_overdue.append(brief)
+
+    # 4. Receiving / IQC / Putaway (CGSL)
+    cgsl_bills = _fetch_all_pages('/kapi/v2/im/im_purreceivebill/getList', {'start_biztime': start_date, 'end_biztime': end_date})
+    cgsl_pending_iqc, cgsl_qual_not_in, cgsl_unqual = [], [], []
+    for b in cgsl_bills:
+        if _zh(b.get('billstatus')) != 'C':
+            continue
+        bno = _zh(b.get('billno'))
+        bdt = _date_str(b.get('biztime'))
+        sup = _zh(b.get('supplier_name'))
+        age_days = (today - datetime.strptime(bdt, '%Y-%m-%d').date()).days if bdt and _DATE_RE.match(bdt) else 0
+        for e in b.get('billentry') or []:
+            mc = _zh(e.get('material_number')) or index['by_master_id'].get(_zh(e.get('material_id')), '')
+            mn = _zh(e.get('material_name')) or (kd_mats.get(mc) or {}).get('name', '')
+            left_i = _num(e.get('leftinspqty'))
+            rem_in = _num(e.get('remaininvqty'))
+            unq = _num(e.get('unqualifiedqty'))
+            if left_i > 0:
+                cgsl_pending_iqc.append({'billno': bno, 'biz_date': bdt, 'age_days': age_days, 'supplier_name': sup,
+                                         'material_code': mc, 'material_name': mn, 'pending_iqc_qty': left_i})
+            if rem_in > 0 and left_i == 0:
+                cgsl_qual_not_in.append({'billno': bno, 'biz_date': bdt, 'age_days': age_days, 'supplier_name': sup,
+                                         'material_code': mc, 'material_name': mn, 'pending_putaway_qty': rem_in})
+            if unq > 0:
+                cgsl_unqual.append({'billno': bno, 'biz_date': bdt, 'age_days': age_days, 'supplier_name': sup,
+                                    'material_code': mc, 'material_name': mn, 'unqualified_qty': unq})
+
+    # 5. Sales Outbound (XSCK) missing source order link
+    xsck_bills = _fetch_all_pages('/kapi/v2/im/im_saloutbill/getList', {'start_biztime': start_date, 'end_biztime': end_date})
+    xsck_unlinked = []
+    for b in xsck_bills:
+        if _zh(b.get('billstatus')) != 'C':
+            continue
+        bno = _zh(b.get('billno'))
+        bdt = _date_str(b.get('biztime'))
+        cust = _zh(b.get('customer_name'))
+        unlinked_entries = [
+            e for e in (b.get('billentry') or [])
+            if not _zh(e.get('srcbillnumber') or e.get('mainbillnumber'))
+        ]
+        if unlinked_entries:
+            total_q = round(sum(_num(e.get('qty')) for e in unlinked_entries), 4)
+            codes = sorted({_zh(e.get('material_number')) for e in unlinked_entries if _zh(e.get('material_number'))})
+            xsck_unlinked.append({
+                'billno': bno, 'biz_date': bdt, 'material_codes': codes,
+                'unlinked_lines': len(unlinked_entries), 'total_qty': total_q,
+                **({'customer_name': cust} if financial else {}),
+            })
+
+    return {
+        'success': True,
+        'audited_at': datetime.now(_CN).strftime('%Y-%m-%d %H:%M:%S'),
+        'window': {'start_date': start_date, 'end_date': end_date},
+        'summary': {
+            'kingdee_materials_total': len(kd_mats),
+            'soai_md_materials_total': len(md_mats),
+            'missing_8digit_in_soai_md_material': len(missing_8digit_in_md),
+            'rd_yf_materials_in_kingdee': len(rd_yf_materials),
+            'unmapped_raw_to_zb_count': len(unmapped_raw_to_zb),
+            'sales_orders_missing_customer_po': len(so_missing_cpo),
+            'sales_orders_product_unmapped': len(so_product_unmapped),
+            'sales_orders_customer_unmatched': len(so_customer_unmatched),
+            'sales_orders_qty_mismatch': len(so_qty_mismatch),
+            'sales_orders_rd_yf_unsynced': len(so_rd_yf),
+            'po_real_overdue_lines': len(po_real_overdue),
+            'po_default_bizdate_due_lines': len(po_default_due),
+            'po_received_not_inbounded_lines': len(po_rec_not_in),
+            'cgsl_pending_iqc_lines': len(cgsl_pending_iqc),
+            'cgsl_qualified_not_inbounded_lines': len(cgsl_qual_not_in),
+            'cgsl_unqualified_lines': len(cgsl_unqual),
+            'xsck_unlinked_source_order_bills': len(xsck_unlinked),
+        },
+        'material_sync': {
+            'missing_8digit_in_md_material': missing_8digit_in_md[:40],
+            'disabled_state_mismatch': disabled_mismatch[:20],
+            'rd_yf_materials': rd_yf_materials[:30],
+            'unmapped_raw_to_zb_sample': unmapped_raw_to_zb[:30],
+        },
+        'sales_order_sync': {
+            'missing_customer_po': so_missing_cpo[:25],
+            'product_missing_kingdee_code': so_product_unmapped[:25],
+            'customer_unmatched': so_customer_unmatched[:25],
+            'qty_mismatch': so_qty_mismatch[:25],
+            'rd_yf_sample_orders': so_rd_yf[:25],
+            'unreviewed_bills': so_unreviewed[:20],
+        },
+        'purchase_order_anomalies': {
+            'real_overdue_lines': po_real_overdue[:25],
+            'default_bizdate_due_lines': po_default_due[:25],
+            'received_not_inbounded_lines': po_rec_not_in[:25],
+            'unreviewed_bills': po_unreviewed[:20],
+        },
+        'receiving_iqc_anomalies': {
+            'pending_iqc': cgsl_pending_iqc[:25],
+            'qualified_not_inbounded': cgsl_qual_not_in[:25],
+            'unqualified_hold': cgsl_unqual[:25],
+        },
+        'sales_outbound_anomalies': {
+            'unlinked_source_order_bills': xsck_unlinked[:25],
+        },
+    }
+
+
 def execute(name, args, actor=None):
     """Execute one read-only Kingdee OpenAPI tool with role-aware financial field filtering."""
     financial = bool(actor is not None and getattr(actor, 'financial', False))
@@ -875,4 +1371,8 @@ def execute(name, args, actor=None):
         return _get_purchase_orders(args or {}, financial=financial)
     if name == 'get_kingdee_stock_movements':
         return _get_stock_movements(args or {}, financial=financial)
+    if name == 'get_kingdee_sales_orders':
+        return _get_sales_orders(args or {}, financial=financial)
+    if name == 'audit_kingdee_anomalies':
+        return _audit_anomalies(args or {}, financial=financial)
     raise ValueError(f'未知的金蝶只读工具: {name}')

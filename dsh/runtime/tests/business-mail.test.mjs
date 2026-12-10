@@ -84,7 +84,7 @@ test('dedicated mail receipt confirms only the actual draft or an explicit block
 })
 
 test('external incoming mail has only dedicated email and explicit read-only facts; personal mail and arbitrary web fetch stay isolated',()=>{
-  for(const name of ['send_soai_mail','read_soai_mail','get_inventory','get_kingdee_material','get_kingdee_purchase_orders','get_kingdee_stock_movements','erp_get']) assert.ok(BUSINESS_MAIL_ALLOWED_TOOLS.has(name))
+  for(const name of ['send_soai_mail','read_soai_mail','get_inventory','get_kingdee_material','get_kingdee_purchase_orders','get_kingdee_stock_movements','get_kingdee_sales_orders','audit_kingdee_anomalies','erp_get']) assert.ok(BUSINESS_MAIL_ALLOWED_TOOLS.has(name))
   for(const name of ['send_mail','read_mail','submit_subitem_application','ensure_quality_issue','send_group_message',
     'add_task','set_task','ask_colleague','coo_dispatch','book_calendar_event','web_search','fetch_webpage']) assert.equal(BUSINESS_MAIL_ALLOWED_TOOLS.has(name),false,name)
   assert.equal(mailPrivate({sandbox:false},{source:'business-mail',event_id:event(1).event_id}),false)

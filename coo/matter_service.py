@@ -456,7 +456,7 @@ def snapshot(tasks, actor, *, pending_plan_tasks=frozenset()):
             if not checked or datetime.fromisoformat(checked.replace('Z', '+00:00')) < cutoff:
                 candidates.append(row)
     for row in sorted(candidates, key=lambda r: r['matter'].get('last_checked_at') or '')[:limit]:
-        checked = verify(row['task_no'], actor, 'poll:' + row['task_no'] + ':' + now(), close=True)
+        checked = verify(row['task_no'], actor, 'poll:' + row['task_no'] + ':' + now(), close=False)
         row.update(checked['context'])
     by_number = {}
     for row in result['items']:

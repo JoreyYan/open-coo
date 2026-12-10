@@ -393,12 +393,26 @@ def scan(request):
             'evidence': {'orders': overdue_pos[:15]},
         })
 
+    # -------------------------------------------------------------------------
+    # Invariant 7: Periodic Kingdee Cloud Master Sync & Cross-System Audit (30m)
+    # -------------------------------------------------------------------------
+    import kingdee_patrol
+    kd_scan = kingdee_patrol.periodic_scan(cursors, now=now)
+    if kd_scan.get('impulses'):
+        impulses.extend(kd_scan['impulses'])
+
     return {
         'ok': True,
         'configured': True,
         'scanned_at': now.isoformat(),
         'changed_tables': changed_tables,
         'counts': {'pdtest_runs': len(new_pd), 'loadtest_runs': len(new_lt), 'test_records': len(new_tr)},
+        'kingdee_patrol': {
+            'ran': bool(kd_scan.get('ran')),
+            **({'synced_materials': kd_scan['synced_materials']} if kd_scan.get('synced_materials') else {}),
+            **({'summary': kd_scan['summary']} if kd_scan.get('summary') else {}),
+            **({'error': kd_scan['error']} if kd_scan.get('error') else {}),
+        },
         'cursors': cursors,
         'impulses': impulses,
     }

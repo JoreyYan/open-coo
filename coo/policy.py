@@ -77,6 +77,8 @@ TIER = {
     'get_kingdee_material': 'fact',
     'get_kingdee_purchase_orders': 'fact',
     'get_kingdee_stock_movements': 'fact',
+    'get_kingdee_sales_orders': 'fact',
+    'audit_kingdee_anomalies': 'fact',
     'get_test_data': 'fact',
     'get_test_stations': 'fact',
     # 通用只读查询(ERP/Supabase/飞书):全员可用,财务表与金额字段在 data_tools 里按 actor.financial 再收

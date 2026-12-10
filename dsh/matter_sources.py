@@ -50,7 +50,7 @@ def read_email(locator, actor):
         body = mail_tools._body(original)
         if (source.get('quote') != body['text'] or source.get('attachments') != body['attachments']
                 or source.get('content_type') != body['content_type']
-                or source.get('truncated') != body['truncated'] or body['truncated']):
+                or source.get('truncated') != body['truncated']):
             raise ValueError('原始邮件正文不完整或与保存记录不一致')
         # The event-id derivation is owned by the scanner, including its mailbox normalization.
         import business_mail

@@ -25,7 +25,7 @@ description: Where SOAI finds ERP, Supabase and Feishu data, and how to read it 
 - 产品参数模板：/api/erp/products-lib。测试记录与良率：get_test_summary、get_test_records；两站同号对比：compare_test_stations（或 erp_get /api/erp/core-trace/compare）；拉载：list_loadtest_runs、get_test_data 等。
 - **跨工位磁芯↔成品配对（重要）**：成品测试记录（`test_records` 中如 `22kw成品测试`）本身 `core_number` 为空，**绝不要据此或凭历史议题（如 QI-20260911-003）直接断言“成品无法配对”**。拉载表 `loadtest_runs` 同时记录了 `core_number`（磁芯号）和 `product_code`（成品码），是桥接「<供应商与代工厂>磁芯测试 → <供应商与代工厂>磁芯检 → 成品测试」的关键映射表；单台也可查 `erp_get /api/public/unit/<9位成品码>`。
 - **批量多表配对、全量统计与脚本编排**：遇到跨多张表/多工位 JOIN、全量去重、计算均值/极差/漂移、异常值剔除、生成汇总表/Excel 或批量编排已授权业务工具时，优先使用 `run_python`（内置 `soai.call(...)` 和 `soai.query_all(...)`），不要在对话上下文里手动翻页、肉眼数交集或手抄编号。
-- 订单、交付计划、出货明细、产品型号：先查ERP当前业务接口；交付与缺料汇总用 get_planning_summary，历史飞书记录用于来源核对。
+- 订单、交付计划、出货明细、产品型号：先查ERP当前业务接口；查金蝶云·星空实时销售订单（`XSDD-*`，含正式8位成品与 `YF*` 研发样品单、客户PO号及是否已同步进 SOAI 客户订单）用 `get_kingdee_sales_orders`，金蝶↔SOAI 跨系统全量同步与单据异常体检用 `audit_kingdee_anomalies`；交付与缺料汇总用 get_planning_summary，历史飞书记录用于来源核对。
 - 采购：查金蝶正式实账采购单（CGDD-*，含订单数、收料数、已入库数、未入库余量、承诺交期及备注关联旧 -PO 号）优先用 `get_kingdee_purchase_orders`；自建 ERP 采购单在 ERP 接口及 Supabase `erp_po`、`erp_po_item`，请购草稿 `po_draft`，委外单 `ww_order`；飞书采购表保留历史来源。
 - 仓库与金蝶收发存实账：ERP/车间批次实时在库用 `get_inventory`；核对金蝶云·星空正式实账的采购收料/IQC状态（CGSL）、采购入库（CGRK）、期初与盘盈其他入库（QTRK）、产线领料与月底盘点冲销其他出库（QTCK）、直接调拨（ZJDB）及销售出库（XSCK）用 `get_kingdee_stock_movements`（查全年含期初建账可设 `start_date="2026-01-01"`）；金蝶物料主档启用状态与 8位号↔ZB 映射可直接用 `get_kingdee_material`。两套账有差异时（如月底盘点集中冲销 QTCK 或已收料待检 CGSL 尚未入库），如实把两边数字和原因列清对账。
 - 外部互联网与新方向/战略深研：遇到行业新方向（如 AI 数据中心 800V HVDC、车载电源、液冷超充、储能磁性元件）、市场规模、客户与竞品动态、元器件选型寿命或国际标准检索，主动调用 `web_search`（可中英文多组词检索，或用 `delegate_subagents` 多路并发调研不同子维度）并用 `fetch_webpage` 精读关键网页或在线 PDF（白皮书/Datasheet），结合内部产能、良率与成本数据给出有理有据的经营/战略分析。

@@ -46,8 +46,10 @@ export function describeToolActivity(toolName, args = {}, { isSubagent = false }
   const table = {
     get_inventory: ['🔍', `正在查实时库存${suffix}`, `查库存${suffix}`],
     get_kingdee_material: ['🏦', `正在查金蝶物料主档${suffix}`, `查金蝶物料${suffix}`],
+    get_kingdee_sales_orders: ['🏦', `正在查金蝶销售订单${suffix}`, `查金蝶销售单${suffix}`],
     get_kingdee_purchase_orders: ['🏦', `正在查金蝶实时采购在途${suffix}`, `查金蝶采购${suffix}`],
     get_kingdee_stock_movements: ['🏦', `正在查金蝶收料与出入库流水${suffix}`, `查金蝶流水${suffix}`],
+    audit_kingdee_anomalies: ['🏦', '正在跨库巡检金蝶与 SOAI 同步及异常', '巡检金蝶异常'],
     web_search: ['🌐', `正在联网深度检索${suffix}`, `联网检索${suffix}`],
     fetch_webpage: ['🌐', `正在精读外部网页/PDF${suffix}`, `读外部原文${suffix}`],
     register_live_watcher: ['📡', `正在挂载常驻实时监控探针${ args?.name ? ' · ' + safeCode(args.name, 20) : '' }`, '挂常驻探针'],

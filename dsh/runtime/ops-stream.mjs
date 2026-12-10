@@ -202,13 +202,13 @@ export class OpsStream {
 
 export function opsImpulsePrompt(input, mainChatId) {
   return [
-    '【COO 实时神经反射事件 · 全公司产线、质量与供应链异动】',
-    '实时数据流刚刚捕获到以下尚未处理的运营异常 / 采购逾期 / IQC积压 / 数据断流（均来自线上实时库表核实）：',
+    '【COO 实时神经反射事件 · 全公司产线、质量、供应链与金蝶对账异动】',
+    '实时数据流刚刚捕获到以下尚未处理的运营异常 / 金蝶↔SOAI同步阻塞 / 采购逾期 / IQC与收料滞留 / 数据断流（均来自线上实时库表与金蝶实账核实）：',
     JSON.stringify(input.impulses, null, 2),
     '',
     '请以公司 COO（张大飞）身份立即执行以下动作（以推动业务解决为核心，不要只盯着测试脚本反复改代码）：',
-    '1. **二次核实与业务落责（首要动作）**：必要时用 `run_python` / `supabase_query` / `erp_get` / `list_tasks` 核对关联客户订单、采购员/品质/仓库责任人及是否已有在办任务；',
-    `2. **精准发声督办**：确属重大产线/断流风险发飞书主群（\`communicate_feishu\` chat_id="${mainChatId}"），个体采购逾期或 IQC 清检直接私聊对应责任人摆出单号、滞留天数与明确完成时限（必要时 \`add_task\` 立项跟进）；`,
+    '1. **二次核实与业务落责（首要动作）**：必要时用 `run_python` / `supabase_query` / `erp_get` / `get_kingdee_sales_orders` / `get_kingdee_purchase_orders` / `audit_kingdee_anomalies` / `list_tasks` 核对关联客户订单、采购员/品质/仓库/订单主数据责任人及是否已有在办任务；',
+    `2. **精准发声督办**：确属重大产线/断流风险发飞书主群（\`communicate_feishu\` chat_id="${mainChatId}"）；金蝶销售订单同步漏填客户PO/产品未绑8位料号、个体采购逾期或收料IQC/入库清检优先私聊对应责任人摆出单号、滞留天数与明确完成时限（必要时 \`add_task\` 立项跟进，不重复轰炸）；`,
     '3. **克制、精准地进化代码（严禁为常规业务告警凑数刷测试 PR）**：',
     '   - 只有当本次事件确实暴露了**系统代码本身的 bug、接口漏兜底或此前完全缺失的巡航规则**时，才考虑提代码升级；若现有探针与统计已经准确报出了业务问题，安心抓业务闭环即可，不要反复微调同一个测试脚本！',
     '   - 确需改代码或找工程师前，先调 `list_erp_upgrades` 查重并调 `inspect_erp_code` 核实 `dsh/`、`coo/`、`backend/`、`tools/` 源码，用通俗人话沟通或提交 `propose_dafei_upgrade` / `propose_erp_upgrade`。',

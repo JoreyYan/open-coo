@@ -91,7 +91,7 @@ export function groupRiskRunPrompt(input) {
       '',
       '请以公司 COO（张大飞）身份立即执行：',
       '1. **先看原图与上下文**：如果当前消息 `files` 或 `recent_messages` 中紧邻消息带有图片/文件附件（含 `message_id`），立即调用 `read_group_attachment(message_id=..., question="逐行提取图中所有编码、客户料号、智子料号、单号、数量和关键列")` 读清原图内容！',
-      '2. **跨库联查真相**：立即通过 `run_python` / `supabase_query`（如查 `md_product`、`erp_customer_order`、`erp_po`、`iqc_inspection`）/ `get_kingdee_material` / `get_inventory` / `get_kingdee_purchase_orders` / `search_messages`，把对方看不懂的编码对应的产品名称、智子料号、客户订单、实时库存或在途交期查清楚。',
+      '2. **跨库联查真相**：立即通过 `run_python` / `supabase_query`（如查 `md_product`、`erp_customer_order`、`erp_po`、`iqc_inspection`）/ `get_kingdee_material` / `get_kingdee_sales_orders` / `get_inventory` / `get_kingdee_purchase_orders` / `search_messages`，把对方看不懂的编码对应的产品名称、智子料号、金蝶正式号/YF研发号、客户订单、实时库存或在途交期查清楚。',
       `3. **有确切答案才在群里发声（零废话铁律）**：若查到了能直接帮同事解围的准确映射或实账数据，立即调用 \`communicate_feishu\`（channel="group", chat_id="${input.chat_id}"，可用 \`get_chat_members\` 取发言人 id 填入 mention_ids）简明清晰地把编码对照表/订单/库存结果直接回在群里！若后台所有表也确实查不到该编码，**严禁在群里回“我也查不到”添乱**，静默调用 \`coo_record_decision\` 记录已核查结论即可。`,
     ].join('\n')
   }

@@ -72,11 +72,16 @@ _HOLD_RE = re.compile(r'^(?:等等|等一下|等下|先别升?|暂缓|暂停|暂
 
 
 def _auto_merge_delay_sec() -> int:
-    """Default 5-minute (300s) silence window in MAIN_CHAT_ID before auto-merging an uncontested PR."""
+    """Default 5-minute (300s) silence window in the dedicated upgrade group before auto-merging an uncontested PR."""
     try:
         return max(30, int(os.getenv('SOAI_ERP_AUTO_MERGE_SEC', '300')))
     except ValueError:
         return 300
+
+
+def upgrade_chat_id() -> str:
+    """Dedicated Feishu group chat_id for upgrade confirmation cards; falls back to MAIN_CHAT_ID only if unconfigured."""
+    return (os.getenv('SOAI_UPGRADE_CHAT_ID') or dsh_config.default('SOAI_UPGRADE_CHAT_ID') or feishu.MAIN_CHAT_ID or '').strip()
 
 
 def _state_dir():
@@ -487,7 +492,7 @@ def _commit_and_pr_prefix(target_scope: str) -> tuple[str, str]:
 
 
 def propose_upgrade(args, state_dir=None):
-    """Build, verify, push branch, open GitHub PR, and post confirmation card in MAIN_CHAT_ID."""
+    """Build, verify, push branch, open GitHub PR, and post confirmation card in the dedicated upgrade group."""
     if not autonomy_enabled():
         raise ValueError('David 自主授权未开启，不能发起自动升级')
     title = str(args.get('title') or '').strip()
@@ -502,9 +507,9 @@ def propose_upgrade(args, state_dir=None):
     if not token:
         raise RuntimeError('服务器尚未配置 SOAI_GITHUB_TOKEN，沙盒补丁已通过静态安全校验，但暂无法推送 GitHub PR。请在 Railway soai-coo 配置 SOAI_GITHUB_TOKEN。')
 
-    chat_id = feishu.MAIN_CHAT_ID
+    chat_id = upgrade_chat_id()
     if not chat_id:
-        raise RuntimeError('未配置飞书主群 MAIN_CHAT_ID')
+        raise RuntimeError('未配置飞书升级审批群 SOAI_UPGRADE_CHAT_ID（或主群 MAIN_CHAT_ID）')
 
     tentative_scope = classify_target_scope([c['path'] for c in validated])
     id_prefix = 'DF-' if tentative_scope == 'dafei' else 'UPG-'
@@ -551,7 +556,7 @@ def propose_upgrade(args, state_dir=None):
             f"### 触发原因\n{reason}\n\n"
             f"### 变更文件\n" + '\n'.join(f'- `{f}`' for f in touched) + "\n\n"
             f"### 变更影响与隔离声明\n{impact}\n\n"
-            f"*由 AI COO 张大飞沙盒自动生成并验证 (`{upgrade_id}`)，飞书主群公示无异议后自动合并且上线自检。*"
+            f"*由 AI COO 张大飞沙盒自动生成并验证 (`{upgrade_id}`)，飞书升级审批群公示无异议后自动合并且上线自检。*"
         )
         if existing and existing['pr_number']:
             pr_number = int(existing['pr_number'])
@@ -589,7 +594,7 @@ def propose_upgrade(args, state_dir=None):
         val = resp.json()
         confirm_mid = (val.get('data') or {}).get('message_id')
         if val.get('code') != 0 or not confirm_mid:
-            raise RuntimeError(f"主群升级确认帖发送失败: {val.get('msg') or val.get('code')}")
+            raise RuntimeError(f"升级审批群确认帖发送失败: {val.get('msg') or val.get('code')}")
 
         now = time.time()
         auto_after = now + delay_sec
@@ -601,7 +606,7 @@ def propose_upgrade(args, state_dir=None):
                     pr_number=excluded.pr_number, pr_url=excluded.pr_url, branch=excluded.branch,
                     head_sha=excluded.head_sha, title=excluded.title, reason=excluded.reason,
                     impact_summary=excluded.impact_summary, files_json=excluded.files_json,
-                    confirm_message_id=excluded.confirm_message_id, state='awaiting_reply',
+                    chat_id=excluded.chat_id, confirm_message_id=excluded.confirm_message_id, state='awaiting_reply',
                     error=NULL, updated_at=excluded.updated_at, auto_merge_after=excluded.auto_merge_after,
                     target_scope=excluded.target_scope, gap_id=COALESCE(excluded.gap_id, erp_upgrades.gap_id)
             ''', (upgrade_id, pr_number, pr_url, branch, head_sha, title, reason, impact,
@@ -663,11 +668,15 @@ def build_dafei_release_tarball(repo_dir: Path, revision: str) -> tuple[bytes, d
 
     coo_railway_bytes = None
     buf = io.BytesIO()
+    # Fresh mtime per archive prevents Railway V3 Builder's (mtime, size) snapshot cache
+    # from skipping fixed-length files like dsh/release.json or equal-length code edits.
+    now_mtime = max(int(time.time()), 1700000001)
+    now_ns = time.time_ns()
 
     def _add_bytes(tar: tarfile.TarFile, arcname: str, data: bytes):
         info = tarfile.TarInfo(name=arcname)
         info.size = len(data)
-        info.mtime = 1700000000
+        info.mtime = now_mtime
         info.mode = 0o755 if arcname.endswith('.sh') else 0o644
         tar.addfile(info, io.BytesIO(data))
 
@@ -690,7 +699,12 @@ def build_dafei_release_tarball(repo_dir: Path, revision: str) -> tuple[bytes, d
             raise ValueError('Release contains the wrong service configuration')
         _add_bytes(tar, 'railway.json', coo_railway_bytes)
 
-        manifest = {'source_commit': commit, 'source_tree': tree, 'distribution': 'coo-and-dsh-only'}
+        manifest = {
+            'source_commit': commit,
+            'source_tree': tree,
+            'distribution': 'coo-and-dsh-only',
+            'packaged_at_ns': now_ns,
+        }
         _add_bytes(tar, 'dsh/release.json', (json.dumps(manifest, indent=2) + '\n').encode('utf-8'))
 
     return buf.getvalue(), {**manifest, 'source_files': len(names)}
@@ -734,6 +748,11 @@ def current_running_commit() -> str:
         return str((json.loads(rel_file.read_text(encoding='utf-8')) or {}).get('source_commit') or '').strip()
     except Exception:
         return ''
+
+
+def current_running_deployment_id() -> str:
+    """Return the Railway deployment UUID injected into the currently running container."""
+    return (os.getenv('SOAI_RUNNING_DEPLOYMENT_ID') or os.getenv('RAILWAY_DEPLOYMENT_ID') or '').strip()
 
 
 def _query_railway_deployment_status(deployment_id: str) -> str:
@@ -837,6 +856,27 @@ def _post_deploy_guard(upgrade_row, merge_sha, state_dir=None):
         db.close()
 
 
+def _running_includes_merge(state_dir: Path, running_sha: str, merge_sha: str) -> bool:
+    """True when running_sha equals merge_sha or is a fast-forward descendant containing merge_sha."""
+    if not running_sha or not merge_sha:
+        return False
+    if running_sha == merge_sha:
+        return True
+    repo_dir = Path(state_dir) / 'erp-sandbox' / 'repo'
+    if not (repo_dir / '.git').exists():
+        return False
+    try:
+        _git(['merge-base', '--is-ancestor', merge_sha, running_sha], cwd=repo_dir, timeout=15)
+        return True
+    except Exception:
+        try:
+            _git(['fetch', '--depth', '30', 'origin', 'main'], cwd=repo_dir, token=_github_token(), timeout=45)
+            _git(['merge-base', '--is-ancestor', merge_sha, running_sha], cwd=repo_dir, timeout=15)
+            return True
+        except Exception:
+            return False
+
+
 def reconcile_self_upgrades(state_dir=None, transport=None, now=None) -> int:
     """Verify cutover of deploying_self upgrades across container restart, or auto-revert if Railway build/boot fails."""
     ts = float(now if now is not None else time.time())
@@ -852,15 +892,20 @@ def reconcile_self_upgrades(state_dir=None, transport=None, now=None) -> int:
         if not rows:
             return 0
         running_sha = current_running_commit()
-        max_wait_sec = int(os.getenv('SOAI_SELF_DEPLOY_TIMEOUT_SEC', '420'))
+        running_dep_id = current_running_deployment_id()
+        max_wait_sec = int(os.getenv('SOAI_SELF_DEPLOY_TIMEOUT_SEC', '480'))
         for row in rows:
             uid = row['upgrade_id']
             merge_sha = str(row['merge_sha'] or '').strip()
+            expected_dep_id = str(row['railway_deployment_id'] or '').strip()
             scope = str(row['target_scope'] or 'dafei')
             elapsed = ts - float(row['updated_at'] or ts)
 
-            # Case 1: New container has booted with release.json matching merge_sha!
-            if running_sha and merge_sha and running_sha == merge_sha:
+            dep_matched = bool(expected_dep_id and running_dep_id and running_dep_id == expected_dep_id)
+            sha_matched = _running_includes_merge(root, running_sha, merge_sha)
+
+            # Case 1: New container has booted (verified by Railway deployment UUID or release.json commit)!
+            if dep_matched or sha_matched:
                 if transport is not None:
                     try:
                         rt_health = transport.call('GET', '/health')
@@ -868,15 +913,45 @@ def reconcile_self_upgrades(state_dir=None, transport=None, now=None) -> int:
                             continue
                     except Exception:
                         continue
+                erp_failed_err = ''
                 if scope == 'both':
                     try:
                         erp_res = erp.get('/api/erp/_catalog', timeout=20)
                         if not (isinstance(erp_res, dict) and erp_res.get('success') is True):
-                            if elapsed < 180:
+                            if elapsed < 240:
                                 continue
-                    except Exception:
-                        if elapsed < 180:
+                            erp_failed_err = str((erp_res or {}).get('error') or 'ERP catalog check failed')
+                    except Exception as erp_exc:
+                        if elapsed < 240:
                             continue
+                        erp_failed_err = str(erp_exc)
+                if erp_failed_err:
+                    rev_sha, rev_msg = _auto_revert_main(merge_sha, uid, scope_tag='co-evolve-auto')
+                    redep_note = ''
+                    if rev_sha:
+                        try:
+                            redep_id = trigger_dafei_railway_deploy(root, rev_sha)
+                            redep_note = f'，并已同步重部署张大飞回退实例 `{redep_id[:8]}`'
+                        except Exception:
+                            pass
+                    revert_note = f'ERP 协同升级探活未通过（{erp_failed_err[:140]}），{rev_msg}{redep_note}'
+                    with db:
+                        changed = db.execute(
+                            "UPDATE erp_upgrades SET state='reverted', error=?, updated_at=? WHERE upgrade_id=? AND state='deploying_self'",
+                            (revert_note, ts, uid),
+                        ).rowcount
+                    if changed:
+                        _LAST_SELF_DEPLOY_POLL.pop(uid, None)
+                        settled += 1
+                        try:
+                            _reply_in_thread(
+                                row['confirm_message_id'],
+                                f"⚠️ **张大飞 + ERP 协同升级探活未通过**：{revert_note}（单号 `{uid}`）。",
+                                f"upg-self-rev:{uid}:{(merge_sha or 'none')[:12]}",
+                            )
+                        except Exception:
+                            pass
+                    continue
                 with db:
                     changed = db.execute(
                         "UPDATE erp_upgrades SET state='deployed', error=NULL, updated_at=? WHERE upgrade_id=? AND state='deploying_self'",
@@ -886,10 +961,11 @@ def reconcile_self_upgrades(state_dir=None, transport=None, now=None) -> int:
                     _LAST_SELF_DEPLOY_POLL.pop(uid, None)
                     settled += 1
                     label = '张大飞 + ERP 协同进化' if scope == 'both' else '张大飞自主升级'
+                    ver_tag = (merge_sha if (dep_matched and merge_sha) else running_sha)[:8]
                     try:
                         _reply_in_thread(
                             row['confirm_message_id'],
-                            f"✅ **{label}已上线并通过新容器启动自检**（单号 `{uid}`，PR #{row['pr_number']}，当前运行版本 `{running_sha[:8]}`）。",
+                            f"✅ **{label}已上线并通过新容器启动自检**（单号 `{uid}`，PR #{row['pr_number']}，当前运行版本 `{ver_tag}`）。",
                             f"upg-self-ok:{uid}:{merge_sha[:12]}",
                         )
                     except Exception:
@@ -904,16 +980,22 @@ def reconcile_self_upgrades(state_dir=None, transport=None, now=None) -> int:
 
             dep_status = ''
             try:
-                dep_status = _query_railway_deployment_status(str(row['railway_deployment_id'] or ''))
+                dep_status = _query_railway_deployment_status(expected_dep_id)
             except Exception:
                 dep_status = ''
 
             failed_terminal = dep_status in ('FAILED', 'CRASHED', 'REMOVED', 'SKIPPED')
-            timed_out = elapsed > max_wait_sec
+            active_rollout = dep_status in ('QUEUED', 'INITIALIZING', 'BUILDING', 'DEPLOYING')
+            effective_timeout = max(max_wait_sec, 720) if active_rollout else max_wait_sec
+            timed_out = elapsed > effective_timeout
             if not failed_terminal and not timed_out:
                 continue
 
-            reason_tag = f'Railway 部署状态 `{dep_status}`' if failed_terminal else f'等待新实例切换超时（>{max_wait_sec}s）'
+            reason_tag = (
+                f'Railway 部署状态 `{dep_status}`'
+                if failed_terminal
+                else f'等待新实例切换超时（>{effective_timeout}s，Railway 状态 `{dep_status or "UNKNOWN"}`）'
+            )
             _rev_sha, rev_msg = _auto_revert_main(merge_sha, uid, scope_tag='dafei-auto')
             revert_note = f'{reason_tag}，{rev_msg}'
             with db:
@@ -1092,7 +1174,7 @@ def _merged_thread_notice(prefix_text: str, pr_number: int, sha: str, scope: str
 
 
 def process_due_upgrades(state_dir=None, transport=None, now=None) -> int:
-    """Reconcile in-flight self-deployments and auto-merge awaiting upgrades after 5 minutes of silence in MAIN_CHAT_ID."""
+    """Reconcile in-flight self-deployments and auto-merge awaiting upgrades after 5 minutes of silence in the upgrade group."""
     if not autonomy_enabled() or not _github_token():
         return 0
     ts = float(now if now is not None else time.time())
@@ -1124,7 +1206,7 @@ def process_due_upgrades(state_dir=None, transport=None, now=None) -> int:
                 row,
                 root,
                 merged_notice_fn=lambda sha, dep_id='', r=row, m=mins, sc=scope: _merged_thread_notice(
-                    f"⏱️ 主群公示满 {m} 分钟无异议", r['pr_number'], sha, sc, dep_id,
+                    f"⏱️ 升级群公示满 {m} 分钟无异议", r['pr_number'], sha, sc, dep_id,
                 ),
                 dedup_suffix=f"auto:{row['head_sha'][:10]}",
                 fallback_state='held',
@@ -1151,10 +1233,11 @@ def _strip_event_mentions(text: str, msg: dict) -> str:
 
 
 def handle_group_reply(transport, event_id, event, user):
-    """Intercept parent-linked replies in MAIN_CHAT_ID to an active ERP upgrade confirmation card."""
+    """Intercept parent-linked replies in the upgrade approval group (or legacy MAIN_CHAT_ID) to an active upgrade card."""
     msg = event.get('message') or {}
     chat_id = msg.get('chat_id') or ''
-    if msg.get('chat_type') != 'group' or chat_id != feishu.MAIN_CHAT_ID:
+    allowed_upgrade_chats = {c for c in (upgrade_chat_id(), feishu.MAIN_CHAT_ID) if c}
+    if msg.get('chat_type') != 'group' or chat_id not in allowed_upgrade_chats:
         return False
     parent_ids = [mid for mid in (msg.get('parent_id'), msg.get('root_id')) if mid]
     if not parent_ids:

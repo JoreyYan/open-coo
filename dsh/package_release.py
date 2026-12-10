@@ -28,7 +28,12 @@ def package(revision, destination):
     config = json.loads((destination / 'railway.json').read_text(encoding='utf-8'))
     if config['build']['dockerfilePath'] != 'coo/Dockerfile' or (destination / 'backend').exists():
         raise ValueError('Release contains the wrong service configuration')
-    manifest = {'source_commit': commit, 'source_tree': tree, 'distribution': 'coo-and-dsh-only'}
+    manifest = {
+        'source_commit': commit,
+        'source_tree': tree,
+        'distribution': 'coo-and-dsh-only',
+        'packaged_at_ns': __import__('time').time_ns(),
+    }
     (destination / 'dsh/release.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
     return {**manifest, 'artifact': str(destination), 'source_files': len(names)}
 
