@@ -9,11 +9,44 @@ const scene = (s?: string) => `${API}/feishu${s ? `?scene=${s}` : ''}`
 
 const FONT = { fontFamily: 'var(--font-inter), var(--font-noto-sc), system-ui, sans-serif' }
 
+// 演示站配置里的 INTRO_*:起算日是公开的;联系邮箱和公司官网公开版留空,只在在线演示部署时填。
+const INTRO = SITE as unknown as {
+  INTRO_SINCE?: string
+  INTRO_CONTACT_EMAIL?: string
+  INTRO_COMPANY_NAME?: string
+  INTRO_COMPANY_URL?: string
+}
+const SINCE = INTRO.INTRO_SINCE || ''
+const EMAIL = INTRO.INTRO_CONTACT_EMAIL || ''
+const WEBSITE = INTRO.INTRO_COMPANY_URL || ''
+const host = (u: string) => u.replace(/^https?:\/\//, '').replace(/\/+$/, '')
+const COMPANY = INTRO.INTRO_COMPANY_NAME || host(WEBSITE)
+
+/** 起算日(北京时间零点)到现在过了几整天;起算日没配或写错返回 null */
+function daysSince(iso: string): number | null {
+  const start = Date.parse(`${iso}T00:00:00+08:00`)
+  if (!iso || Number.isNaN(start)) return null
+  return Math.max(0, Math.floor((Date.now() - start) / 86_400_000))
+}
+
 export type IntroLang = 'en' | 'zh'
 
 const ZH = {
-  nav: { run: '看它统筹', erp: 'ERP 演示', story: '文章', other: 'English', otherHref: '/' },
-  badge: { tag: '开源', text: 'YC 中国 23 届被投企业 · 细分制造业 · 公司每天在跑的系统' },
+  nav: { run: '看它统筹', erp: 'ERP 演示', story: '文章', other: 'English', otherHref: '/', site: '官网' },
+  badge: {
+    tag: '开源',
+    text: 'YC 中国 23 届被投企业 · 细分制造业 · 公司每天在跑的系统',
+    textDays: (n: number) => `YC 中国 23 届被投企业 · 细分制造业 · 已在我们公司运行 ${n} 天`,
+  },
+  since: (y: number, m: number, d: number) => `${y} 年 ${m} 月 ${d} 日`,
+  runningStat: (n: number, since: string) => ({ k: `${n} 天`, v: `已在我们公司每天运行，${since}上岗至今` }),
+  contact: {
+    eyebrow: '联系我们',
+    title: '想让 AI 这样接管你的公司？',
+    d: '或者只是想交流一下做法，欢迎写信。',
+    site: '公司官网',
+    builtBy: (name: string) => `由 ${name} 打造，公司每天在用`,
+  },
   h1a: '让 AI 接管公司，',
   h1b: '全员向 AI 汇报。',
   sub: '飞书 + AI COO + ERP + 邮件。AI 掌握公司 90% 以上的上下文，由它来统筹每一天：盘点在办的事、约会开会、在群里拍板、做 DFMEA、盯产线，还会自己改 ERP。',
@@ -129,8 +162,22 @@ const ZH = {
 type Copy = typeof ZH
 
 const EN: Copy = {
-  nav: { run: 'Watch it run', erp: 'ERP demo', story: 'Lessons', other: '中文', otherHref: '/?lang=zh' },
-  badge: { tag: 'Open source', text: 'YC China ’23 portfolio company · niche manufacturing · the system we run every day' },
+  nav: { run: 'Watch it run', erp: 'ERP demo', story: 'Lessons', other: '中文', otherHref: '/?lang=zh', site: 'Website' },
+  badge: {
+    tag: 'Open source',
+    text: 'YC China ’23 portfolio company · niche manufacturing · the system we run every day',
+    textDays: (n: number) => `YC China ’23 portfolio company · niche manufacturing · running our company for ${n} days`,
+  },
+  since: (y: number, m: number, d: number) =>
+    new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }),
+  runningStat: (n: number, since: string) => ({ k: `${n} days`, v: `running our company every day since ${since}` }),
+  contact: {
+    eyebrow: 'Talk to us',
+    title: 'Want AI to run your company like this?',
+    d: 'Or just want to compare notes? Drop us a line.',
+    site: 'Company website',
+    builtBy: (name: string) => `Built by ${name}, and run there every day`,
+  },
   h1a: 'Let AI run the company.',
   h1b: 'Everyone reports to the AI COO.',
   sub: 'Feishu (Lark) + AI COO + ERP + email. The AI holds over 90% of the company’s context and runs the day: it reviews everything in flight, books meetings, settles things in group chats, drafts DFMEAs, watches the production line, and patches its own ERP.',
@@ -270,6 +317,11 @@ function SectionTitle({ eyebrow, title, sub }: { eyebrow: string; title: string;
 
 export default function ProductIntro({ lang = 'en' }: { lang?: IntroLang }) {
   const c = lang === 'zh' ? ZH : EN
+  const days = daysSince(SINCE)
+  const [sy, sm, sd] = SINCE.split('-').map(Number)
+  const stats = days === null ? c.stats : [c.runningStat(days, c.since(sy, sm, sd)), ...c.stats.slice(1)]
+  const badgeText = days === null ? c.badge.text : c.badge.textDays(days)
+  const hasContact = Boolean(EMAIL || WEBSITE)
   return (
     <div lang={lang === 'zh' ? 'zh-CN' : 'en'} className="min-h-screen bg-white text-zinc-900" style={FONT}>
       {/* 顶栏 */}
@@ -283,6 +335,9 @@ export default function ProductIntro({ lang = 'en' }: { lang?: IntroLang }) {
             <a href={scene()} className="hidden rounded-md px-3 py-1.5 hover:bg-zinc-100 sm:block">{c.nav.run}</a>
             <Link href="/erp" className="hidden rounded-md px-3 py-1.5 hover:bg-zinc-100 sm:block">{c.nav.erp}</Link>
             <a href={c.read.href} className="hidden rounded-md px-3 py-1.5 hover:bg-zinc-100 md:block">{c.nav.story}</a>
+            {WEBSITE && (
+              <a href={WEBSITE} className="hidden rounded-md px-3 py-1.5 hover:bg-zinc-100 md:block">{c.nav.site}</a>
+            )}
             <Link href={c.nav.otherHref} className="rounded-md border border-zinc-200 px-3 py-1.5 hover:bg-zinc-100">{c.nav.other}</Link>
             <a href={REPO} className="rounded-md bg-zinc-900 px-3 py-1.5 font-medium text-white hover:bg-zinc-700">GitHub ★</a>
           </nav>
@@ -299,7 +354,7 @@ export default function ProductIntro({ lang = 'en' }: { lang?: IntroLang }) {
             <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-indigo-100 bg-white/80 px-4 py-1.5 text-xs text-zinc-600 md:text-sm">
               <span className="font-semibold text-indigo-600">{c.badge.tag}</span>
               <span className="text-zinc-300">|</span>
-              <span>{c.badge.text}</span>
+              <span>{badgeText}</span>
             </div>
             <h1 className="mt-6 text-4xl font-bold leading-tight tracking-tight md:text-6xl">
               {c.h1a}
@@ -327,6 +382,11 @@ export default function ProductIntro({ lang = 'en' }: { lang?: IntroLang }) {
               </a>
             </div>
             <p className="mt-4 text-xs text-zinc-400">{c.note}</p>
+            {WEBSITE && (
+              <a href={WEBSITE} className="mt-3 inline-block text-sm font-medium text-indigo-600 hover:text-indigo-500">
+                {c.contact.builtBy(COMPANY)} →
+              </a>
+            )}
           </div>
 
           <div className="mx-auto mt-14 max-w-5xl">
@@ -338,7 +398,7 @@ export default function ProductIntro({ lang = 'en' }: { lang?: IntroLang }) {
       {/* 数字 */}
       <section className="border-y border-zinc-100 bg-zinc-50/60">
         <div className="mx-auto grid max-w-6xl grid-cols-2 gap-6 px-5 py-10 md:grid-cols-4">
-          {c.stats.map((s) => (
+          {stats.map((s) => (
             <div key={s.k} className="text-center">
               <div className="text-3xl font-bold text-zinc-900 md:text-4xl">{s.k}</div>
               <div className="mt-2 text-sm leading-6 text-zinc-500">{s.v}</div>
@@ -474,7 +534,7 @@ export default function ProductIntro({ lang = 'en' }: { lang?: IntroLang }) {
 
       {/* 文章 + 自己部署 */}
       <section className="border-t border-zinc-100 bg-zinc-50/60">
-        <div className="mx-auto grid max-w-6xl gap-5 px-5 py-16 md:grid-cols-2">
+        <div className={`mx-auto grid max-w-6xl gap-5 px-5 py-16 ${hasContact ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
           <a href={c.read.href} className="rounded-2xl border border-zinc-200 bg-white p-7 transition hover:border-indigo-300 hover:shadow-md">
             <div className="text-sm font-semibold text-indigo-600">{c.read.eyebrow}</div>
             <div className="mt-2 text-xl font-bold">{c.read.title}</div>
@@ -483,7 +543,7 @@ export default function ProductIntro({ lang = 'en' }: { lang?: IntroLang }) {
           <div className="rounded-2xl border border-zinc-200 bg-white p-7">
             <div className="text-sm font-semibold text-indigo-600">{c.run.eyebrow}</div>
             <div className="mt-2 text-xl font-bold">{c.run.title}</div>
-            <pre className="mt-3 overflow-x-auto rounded-lg bg-zinc-900 p-4 text-xs leading-6 text-zinc-100">
+            <pre className="mt-3 overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-zinc-900 p-4 text-xs leading-6 text-zinc-100">
 {`git clone ${REPO}.git
 cd open-coo
 node demo/start.mjs`}
@@ -494,13 +554,32 @@ node demo/start.mjs`}
               {c.run.deployB}
             </p>
           </div>
+          {hasContact && (
+            <div className="rounded-2xl bg-indigo-600 p-7 text-white shadow-lg shadow-indigo-200">
+              <div className="text-sm font-semibold text-indigo-200">{c.contact.eyebrow}</div>
+              <div className="mt-2 text-xl font-bold">{c.contact.title}</div>
+              <p className="mt-2 text-sm leading-6 text-indigo-100">{c.contact.d}</p>
+              {EMAIL && (
+                <a href={`mailto:${EMAIL}`} className="mt-5 block break-all text-base font-semibold underline-offset-4 hover:underline">
+                  ✉ {EMAIL}
+                </a>
+              )}
+              {WEBSITE && (
+                <a href={WEBSITE} className="mt-3 block text-sm text-indigo-100 hover:text-white">
+                  {c.contact.site}: {host(WEBSITE)} →
+                </a>
+              )}
+            </div>
+          )}
         </div>
       </section>
 
       <footer className="border-t border-zinc-100">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-8 text-sm text-zinc-500">
           <div>{c.footer.left}</div>
-          <div className="flex gap-4">
+          <div className="flex flex-wrap gap-4">
+            {WEBSITE && <a href={WEBSITE} className="hover:text-zinc-900">{host(WEBSITE)}</a>}
+            {EMAIL && <a href={`mailto:${EMAIL}`} className="hover:text-zinc-900">{EMAIL}</a>}
             <a href={REPO} className="hover:text-zinc-900">GitHub</a>
             <a href={c.footer.readmeHref} className="hover:text-zinc-900">{c.footer.readme}</a>
             <a href={`${REPO}/issues`} className="hover:text-zinc-900">{c.footer.issues}</a>

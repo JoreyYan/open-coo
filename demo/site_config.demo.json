@@ -1,5 +1,5 @@
 {
-  "_说明": "演示模式用的前端配置:一家虚构的公司。演示前复制成 frontend/soai-frontend/site_config.json(公开版里那份本来是空的)。",
+  "_说明": "演示模式用的前端配置:一家虚构的公司。演示前复制成 frontend/soai-frontend/site_config.json(公开版里那份本来是空的)。 INTRO_* 是演示站首页用的:起算日公开;联系邮箱和公司官网公开版留空,在线演示部署时再填。",
   "API_BASE_URL": "http://127.0.0.1:6001",
   "ASSEMBLY_VENDOR": "东湖",
   "ASSISTANT_NAME": "大飞",
@@ -13,6 +13,10 @@
   "DEFAULT_RECEIVER": "周工",
   "DEMO_MODE": "1",
   "FEISHU_DOC_HOST": "",
+  "INTRO_COMPANY_NAME": "",
+  "INTRO_COMPANY_URL": "",
+  "INTRO_CONTACT_EMAIL": "",
+  "INTRO_SINCE": "2026-09-03",
   "LOAD_POWER_BRAND": "",
   "LOGIN_LOGO": "",
   "LOGIN_SUBTITLE": "open-coo 演示",
