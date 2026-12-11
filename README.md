@@ -24,7 +24,7 @@
 </p>
 
 <p align="center">
-  📖 <b><a href="docs/ai-coo-3-months.md">The story: three months of an AI COO, and how it got better</a></b> (in Chinese)
+  📖 <b><a href="https://github.com/JoreyYan/dsh-durable-work/blob/main/docs/ai-coo-100-days.md">The story: our COO is an AI, and now it upgrades itself</a></b>
 </p>
 
 <p align="center">
