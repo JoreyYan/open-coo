@@ -6,7 +6,8 @@
   <b>Let AI run the company. Everyone reports to it.</b><br>
   Feishu (Lark) + an AI COO + an ERP. Together they give the AI more than 90% of the company's context,<br>
   and it runs the day: it reviews everything in progress, calls meetings, settles things in group chats,<br>
-  writes engineering documents, watches the production line and fixes its own ERP.<br><br>
+  writes engineering documents, watches the production line and fixes its own ERP.<br>
+  <b>And it upgrades itself: 20 changes of its own shipped in one week, rolled back automatically when they break.</b><br><br>
   Open-sourced by a YC China ’23 company in a niche manufacturing vertical, which now runs on it every day.
 </p>
 
@@ -19,7 +20,7 @@
 </p>
 
 <p align="center">
-  <b><a href="https://open-coo-demo.vercel.app">▶ Live demo</a></b> · <a href="https://open-coo-demo.vercel.app/feishu?lang=en">Watch it run the company</a> · <a href="https://open-coo-demo.vercel.app/feishu?scene=ops&lang=en">Watching the line</a> · <a href="https://open-coo-demo.vercel.app/feishu?scene=day&lang=en">Everyone's day</a>
+  <b><a href="https://open-coo-demo.vercel.app">▶ Live demo</a></b> · <a href="#it-upgrades-itself">It upgrades itself</a> · <a href="https://open-coo-demo.vercel.app/feishu?lang=en">Watch it run the company</a> · <a href="https://open-coo-demo.vercel.app/feishu?scene=ops&lang=en">Watching the line</a> · <a href="https://open-coo-demo.vercel.app/feishu?scene=day&lang=en">Everyone's day</a>
 </p>
 
 <p align="center">
@@ -31,6 +32,25 @@
 </p>
 
 ---
+
+## It upgrades itself
+
+It changes its own code, ships the change, and takes it back if it breaks. Nobody has to lift a finger.
+
+One day, 11 December 2026 (Beijing time): it found that it was rejecting emails as "not matching the original" over nothing but line breaks, which had kept about ten matters from being closed.
+
+| Time | What it did |
+|---|---|
+| **17:10** | Found the cause, fixed the code in an isolated sandbox, passed the safety gates, opened a pull request, and announced it in the upgrade group. |
+| **17:10–17:15** | Waited five minutes. Any colleague can stop it with one word. |
+| **17:15** | Nobody objected. It merged the change and released itself as a new version. |
+| **Afterwards** | A health check. If that fails, it rolls itself back. |
+
+Upgrades start when a colleague points out a mistake, when it looks back on a conversation that went badly, or when it finds a blind spot in the ERP.
+
+From 5 to 11 December it shipped **20 changes** this way: 12 to itself, 7 to the ERP and 1 to both. Four early ones failed the health check and were rolled back within 7–8 minutes. Since the release process was fixed on 10 December, all seven have passed.
+
+What makes this safe is the fence: it cannot touch sign-in and permissions, secrets, or its own upgrade and release code. [The full list is below](#it-watches-the-line-and-fixes-its-own-erp). The code is in [`dsh/erp_evolver.py`](dsh/erp_evolver.py) and [`dsh/runtime/self-reflection.mjs`](dsh/runtime/self-reflection.mjs).
 
 ## It runs the company
 
@@ -72,9 +92,9 @@ The rules for the hourly review are in [`dsh/skills/coo-review`](dsh/skills/coo-
 
 A stream scanner (`dsh/ops_stream.py`) watches test stations, burn-in, partial discharge, inbound inspection and stock movements for things that should not happen. When something new shows up, the AI COO checks the raw records, then alerts the owner with serial numbers and peak values.
 
-If the alert shows the ERP itself has a blind spot, **it writes the fix**: it edits the code in an isolated sandbox, passes the safety gates, opens a pull request, and posts it in the company group. Five quiet minutes later it merges, waits for the deploy, health-checks it, and rolls back on its own if the check fails. Any colleague can reply to the notice with "pause", "cancel" or a change request to stop it.
+If the alert shows the ERP itself has a blind spot, **it writes the fix**, and ships it [the way it upgrades itself](#it-upgrades-itself): five quiet minutes after announcing it, with a health check and an automatic rollback. Any colleague can reply to the notice with "pause", "cancel" or a change request to stop it.
 
-This is not hypothetical. Between 5 and 10 December 2026 it merged fourteen changes on its own: seven to the ERP, most of them new checks for the quality patrol, six to its own code and one to both. Four failed their health check and were rolled back automatically within minutes; one of those went live when it resubmitted the same fix three hours later. In one of them (the right-hand panel above shows its real diff) it noticed that most of a day's test failures had negative or open-circuit readings, flagged them as a probable test-fixture problem instead of bad product, and shipped the rule. The quality engineer went to the line and confirmed: the test fixture was faulty.
+This is not hypothetical. In one such change (the right-hand panel above shows its real diff) it noticed that most of a day's test failures had negative or open-circuit readings, flagged them as a probable test-fixture problem instead of bad product, and shipped the rule. The quality engineer went to the line and confirmed: the test fixture was faulty.
 
 The fence it works inside, in `dsh/erp_evolver.py`:
 
