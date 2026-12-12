@@ -11,6 +11,7 @@
   "COMPANY_SHORT": "示例磁电",
   "CORE_VENDOR": "恒拓",
   "DEFAULT_RECEIVER": "周工",
+  "DEFAULT_LANG": "auto",
   "DEMO_MODE": "1",
   "FEISHU_DOC_HOST": "",
   "INTRO_COMPANY_NAME": "",

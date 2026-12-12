@@ -15,6 +15,62 @@ import { Sheet, SheetContent } from '@/components/ui/sheet'
 import MarkdownLite from './MarkdownLite'
 import { useAssistant, type Inquiry } from './AssistantContext'
 import { ASSISTANT_NAME } from '@/lib/site'
+import { useLocale } from '@/lib/i18n'
+
+const DOCK_TEXT = {
+  zh: {
+    noInquiries: '没有问询',
+    statusOpen: '待答复',
+    statusAnswered: '已答复',
+    contextRef: (ref: string) => `依据 ${ref}`,
+    reply: '回复',
+    noRole: '未分配角色',
+    noFinancial: ' · 不含金额/财务',
+    assistantTitle: (name: string) => `${name} 助手`,
+    inboxTitle: '问我的',
+    sessionsTitle: '历史会话',
+    newSessionTitle: '新会话',
+    migrationBanner: '会话表还没升级(kind 列):请在 Supabase 执行 backend/sql/assistant_session_kind.sql',
+    loading: '加载中…',
+    noSessions: '还没有会话',
+    untitledSession: '新会话',
+    deleteTitle: '删除',
+    replyPrefix: (threadNo: string) => `答复 ${threadNo}: `,
+    emptyLine1: '问我交付、采购、品质、库存、测试数据。',
+    emptyLine2: '我可以替你问别人一件事,也可以约个时间到点自动给你拉数据。',
+    emptyLine3: '对话只有你自己看得到。',
+    thinking: '想一下…',
+    inputPlaceholder: '问点什么…(Enter 发送,Shift+Enter 换行)',
+    stopTitle: '停止',
+    sendTitle: '发送',
+  },
+  en: {
+    noInquiries: 'No inquiries',
+    statusOpen: 'Pending',
+    statusAnswered: 'Answered',
+    contextRef: (ref: string) => `Ref ${ref}`,
+    reply: 'Reply',
+    noRole: 'No role assigned',
+    noFinancial: ' · Financial data excluded',
+    assistantTitle: (name: string) => `${name} Assistant`,
+    inboxTitle: 'Inquiries to me',
+    sessionsTitle: 'Chat history',
+    newSessionTitle: 'New chat',
+    migrationBanner: 'Sessions table needs migration (kind column): run backend/sql/assistant_session_kind.sql in Supabase',
+    loading: 'Loading…',
+    noSessions: 'No conversations yet',
+    untitledSession: 'New chat',
+    deleteTitle: 'Delete',
+    replyPrefix: (threadNo: string) => `Reply ${threadNo}: `,
+    emptyLine1: 'Ask me about delivery, procurement, quality, inventory, or test data.',
+    emptyLine2: 'I can follow up with teammates or schedule recurring data pulls for you.',
+    emptyLine3: 'Conversations are private to you.',
+    thinking: 'Thinking…',
+    inputPlaceholder: 'Ask anything… (Enter to send, Shift+Enter for newline)',
+    stopTitle: 'Stop',
+    sendTitle: 'Send',
+  },
+} as const
 
 function ToolChips({ tools }: { tools?: string[] }) {
   if (!tools || !tools.length) return null
@@ -35,12 +91,14 @@ function InquiryList({
   items,
   box = 'inbox',
   onAnswer,
+  t,
 }: {
   items: Inquiry[]
   box?: 'inbox' | 'outbox'
   onAnswer?: (t: string) => void
+  t: (typeof DOCK_TEXT)['zh'] | (typeof DOCK_TEXT)['en']
 }) {
-  if (!items.length) return <div className="px-4 py-3 text-xs text-slate-400">没有问询</div>
+  if (!items.length) return <div className="px-4 py-3 text-xs text-slate-400">{t.noInquiries}</div>
   return (
     <div className="divide-y divide-slate-100">
       {items.map((q) => (
@@ -56,7 +114,7 @@ function InquiryList({
                   : 'rounded bg-slate-100 px-1 text-slate-500'
               }
             >
-              {q.status === 'open' ? '待答复' : q.status === 'answered' ? '已答复' : q.status}
+              {q.status === 'open' ? t.statusOpen : q.status === 'answered' ? t.statusAnswered : q.status}
             </span>
             {/* 收件箱看"谁问的",发件箱看"我问的谁" —— 发件箱显示自己名字没有意义 */}
             <span className="truncate">
@@ -68,10 +126,10 @@ function InquiryList({
             <div className="mt-1 rounded bg-slate-50 px-2 py-1 text-slate-600">→ {q.answer}</div>
           )}
           <div className="mt-1 flex items-center gap-2">
-            {q.context_ref && <span className="text-[10px] text-slate-400">依据 {q.context_ref}</span>}
+            {q.context_ref && <span className="text-[10px] text-slate-400">{t.contextRef(q.context_ref)}</span>}
             {q.status === 'open' && onAnswer && (
               <button onClick={() => onAnswer(q.thread_no)} className="text-[11px] text-blue-600 hover:underline">
-                回复
+                {t.reply}
               </button>
             )}
           </div>
@@ -83,6 +141,8 @@ function InquiryList({
 
 export default function AssistantDock() {
   const a = useAssistant()
+  const [locale] = useLocale()
+  const t = DOCK_TEXT[locale]
   const [draft, setDraft] = useState('')
   const [pane, setPane] = useState<'sessions' | 'inbox' | 'outbox' | null>(null)
   const bodyRef = useRef<HTMLDivElement | null>(null)
@@ -94,9 +154,9 @@ export default function AssistantDock() {
   const me = a.me
   const scopeHint = useMemo(() => {
     if (!me) return ''
-    const r = (me.roles || []).join('/') || '未分配角色'
-    return `${me.name || me.email} · ${r}${me.financial ? '' : ' · 不含金额/财务'}`
-  }, [me])
+    const r = (me.roles || []).join('/') || t.noRole
+    return `${me.name || me.email} · ${r}${me.financial ? '' : t.noFinancial}`
+  }, [me, t])
 
   const submit = () => {
     const t = draft.trim()
@@ -119,7 +179,7 @@ export default function AssistantDock() {
         <button
           onClick={() => a.setOpen(true)}
           className="fixed bottom-5 right-5 z-[60] flex items-center gap-2 rounded-full bg-blue-600 px-4 py-3 text-sm font-medium text-white shadow-lg hover:bg-blue-700"
-          title={`${ASSISTANT_NAME} 助手`}
+          title={t.assistantTitle(ASSISTANT_NAME)}
         >
           <Bot className="h-5 w-5" />
           <span className="hidden sm:inline">{ASSISTANT_NAME}</span>
@@ -141,13 +201,13 @@ export default function AssistantDock() {
           <div className="flex items-center gap-1.5 border-b border-slate-200 px-4 py-3 pr-10">
             <Bot className="h-4 w-4 shrink-0 text-blue-600" />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-semibold text-slate-800">{ASSISTANT_NAME} 助手</div>
+              <div className="truncate text-sm font-semibold text-slate-800">{t.assistantTitle(ASSISTANT_NAME)}</div>
               <div className="truncate text-[11px] text-slate-400">{scopeHint}</div>
             </div>
             <button
               onClick={() => openPane('inbox')}
               className={`relative rounded p-1.5 hover:bg-slate-100 ${pane === 'inbox' ? 'text-blue-600' : 'text-slate-500'}`}
-              title="问我的"
+              title={t.inboxTitle}
             >
               <Inbox className="h-4 w-4" />
               {a.inboxOpen > 0 && (
@@ -159,18 +219,18 @@ export default function AssistantDock() {
             <button
               onClick={() => openPane('sessions')}
               className={`rounded p-1.5 hover:bg-slate-100 ${pane === 'sessions' ? 'text-blue-600' : 'text-slate-500'}`}
-              title="历史会话"
+              title={t.sessionsTitle}
             >
               <MessageSquare className="h-4 w-4" />
             </button>
-            <button onClick={a.newSession} className="rounded p-1.5 text-slate-500 hover:bg-slate-100" title="新会话">
+            <button onClick={a.newSession} className="rounded p-1.5 text-slate-500 hover:bg-slate-100" title={t.newSessionTitle}>
               <Plus className="h-4 w-4" />
             </button>
           </div>
 
           {a.migrationRequired && (
             <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-[11px] text-amber-800">
-              会话表还没升级(kind 列):请在 Supabase 执行 backend/sql/assistant_session_kind.sql
+              {t.migrationBanner}
             </div>
           )}
 
@@ -178,9 +238,9 @@ export default function AssistantDock() {
             <div className="max-h-72 overflow-y-auto border-b border-slate-200 bg-white">
               {pane === 'sessions' && (
                 <>
-                  {a.loadingSessions && <div className="px-4 py-3 text-xs text-slate-400">加载中…</div>}
+                  {a.loadingSessions && <div className="px-4 py-3 text-xs text-slate-400">{t.loading}</div>}
                   {!a.loadingSessions && !a.sessions.length && (
-                    <div className="px-4 py-3 text-xs text-slate-400">还没有会话</div>
+                    <div className="px-4 py-3 text-xs text-slate-400">{t.noSessions}</div>
                   )}
                   {a.sessions.map((s) => (
                     <div
@@ -196,12 +256,12 @@ export default function AssistantDock() {
                           setPane(null)
                         }}
                       >
-                        {s.title || '新会话'}
+                        {s.title || t.untitledSession}
                       </button>
                       <button
                         onClick={() => a.removeSession(s.id)}
                         className="opacity-0 transition-opacity group-hover:opacity-100"
-                        title="删除"
+                        title={t.deleteTitle}
                       >
                         <Trash2 className="h-3.5 w-3.5 text-slate-400 hover:text-red-500" />
                       </button>
@@ -211,23 +271,24 @@ export default function AssistantDock() {
               )}
               {pane === 'inbox' &&
                 (a.loadingInquiries ? (
-                  <div className="px-4 py-3 text-xs text-slate-400">加载中…</div>
+                  <div className="px-4 py-3 text-xs text-slate-400">{t.loading}</div>
                 ) : (
                   <InquiryList
                     items={a.inquiries}
-                    onAnswer={(t) => {
+                    t={t}
+                    onAnswer={(threadNo) => {
                       // 预填草稿,不要直接发 —— 直接发出去的是"答复 Q-xxx:"(冒号后空着),
                       // 模型只会回一句"请告诉我答复内容",真正的答复变成第二轮。
                       setPane(null)
-                      setDraft(`答复 ${t}: `)
+                      setDraft(t.replyPrefix(threadNo))
                     }}
                   />
                 ))}
               {pane === 'outbox' &&
                 (a.loadingInquiries ? (
-                  <div className="px-4 py-3 text-xs text-slate-400">加载中…</div>
+                  <div className="px-4 py-3 text-xs text-slate-400">{t.loading}</div>
                 ) : (
-                  <InquiryList items={a.inquiries} box="outbox" />
+                  <InquiryList items={a.inquiries} box="outbox" t={t} />
                 ))}
             </div>
           )}
@@ -236,9 +297,9 @@ export default function AssistantDock() {
             {!a.messages.length && (
               <div className="mt-6 space-y-2 text-center text-xs leading-relaxed text-slate-400">
                 <Inbox className="mx-auto h-6 w-6 text-slate-300" />
-                <p>问我交付、采购、品质、库存、测试数据。</p>
-                <p>我可以替你问别人一件事,也可以约个时间到点自动给你拉数据。</p>
-                <p className="text-[11px]">对话只有你自己看得到。</p>
+                <p>{t.emptyLine1}</p>
+                <p>{t.emptyLine2}</p>
+                <p className="text-[11px]">{t.emptyLine3}</p>
               </div>
             )}
             <div className="space-y-3">
@@ -260,7 +321,7 @@ export default function AssistantDock() {
                         {m.content ? <MarkdownLite text={m.content} /> : null}
                         {m.streaming && !m.content && (
                           <span className="inline-flex items-center gap-1 text-xs text-slate-400">
-                            <Loader2 className="h-3 w-3 animate-spin" /> 想一下…
+                            <Loader2 className="h-3 w-3 animate-spin" /> {t.thinking}
                           </span>
                         )}
                         <ToolChips tools={m.tools} />
@@ -284,14 +345,14 @@ export default function AssistantDock() {
                   }
                 }}
                 rows={2}
-                placeholder="问点什么…(Enter 发送,Shift+Enter 换行)"
+                placeholder={t.inputPlaceholder}
                 className="max-h-32 min-h-[44px] flex-1 resize-y rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
               />
               {a.busy ? (
                 <button
                   onClick={a.stop}
                   className="flex h-9 w-9 items-center justify-center rounded-md bg-slate-200 text-slate-600 hover:bg-slate-300"
-                  title="停止"
+                  title={t.stopTitle}
                 >
                   <Square className="h-4 w-4" />
                 </button>
@@ -300,7 +361,7 @@ export default function AssistantDock() {
                   onClick={submit}
                   disabled={!draft.trim()}
                   className="flex h-9 w-9 items-center justify-center rounded-md bg-blue-600 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
-                  title="发送"
+                  title={t.sendTitle}
                 >
                   <Send className="h-4 w-4" />
                 </button>
